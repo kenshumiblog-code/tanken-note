@@ -1,0 +1,10 @@
+(function (root) {
+  'use strict';
+  var C = root.Chiiku; C.screens = C.screens || {};
+  C.screens['parent'] = function (env, name, value) {
+    var C=env.C, state=env.state, adapter=env.adapter, esc=env.esc, ruby=env.ruby, btn=env.btn, shell=env.shell, icons=env.icons, iconNames=env.iconNames, top=env.top, nextItem=env.nextItem, save=env.save, currentQuestion=env.currentQuestion, qHeader=env.qHeader, questionBody=env.questionBody, isReady=env.isReady, labels=env.labels, demo=env.demo, query=env.query;
+ function parent(){if(!state.parentOpen)return shell('<h1>おうちの人の確認</h1><p>16 × 7 は？</p><label class="field" for="parent-answer">答え</label><input id="parent-answer" type="number" inputmode="numeric"><p class="status" role="status">'+esc(state.notice)+'</p>'+btn('すすむ','parent-check','primary block')+btn('もどる','home','block'));
+ var html='<h1>おうちの人</h1>'+btn('人をかえる','signout','block')+btn('見え方','view','block')+'<div class="card"><h2>1日の目安</h2><div class="row">';[10,15,20].forEach(function(n){html+=btn(n+'分','limit',state.progress.settings.dailyLimitMin===n?'primary':'','data-value="'+n+'"');});html+='</div>'+btn('今日だけ5分のばす','extend','block')+'</div><h2>くわしいきろく</h2><table class="summary-table"><thead><tr><th>問題</th><th>回数</th><th>1回目</th><th>ヒント</th><th>わからない</th></tr></thead><tbody>';C.registry.items.forEach(function(it){var a=state.progress.items[it.no].attempts;html+='<tr><td>'+it.no+'</td><td>'+a.length+'</td><td>'+a.filter(function(x){return x.firstTry;}).length+'</td><td>'+a.filter(function(x){return x.hints>0;}).length+'</td><td>'+a.filter(function(x){return x.result==='dontknow';}).length+'</td></tr>';});html+='</tbody></table>'+btn('記録を書き出す（JSONファイル）','export','block')+'<label class="btn block">記録を読み込む<input id="import-file" type="file" accept="application/json,.json" hidden></label><h2>このスマホで覚えている人</h2><div id="remembered-list"></div><div class="card"><h2>同期</h2><p>準備中（いまはこのスマホの中だけに保存しています）</p><small>合言葉は家族の中のかんたんな確認です。強い安全対策ではありません。</small></div>'+btn('ホームにもどる','home','block');return shell(html);}
+    return ({parent:parent})[name](value);
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

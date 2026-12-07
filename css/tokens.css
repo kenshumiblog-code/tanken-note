@@ -1,0 +1,112 @@
+/* ============================================================
+   探検手帳（方向A） サンプル B版 = コードのみ  共通スタイル
+   トークン: draft1.md 2.6（A案）/ 低刺激: 3章 b の表
+   ============================================================ */
+
+:root {
+  /* --- 色（通常版） --- */
+  --color-bg: #F6F3EA;
+  --color-surface: #FFFDF7;
+  --color-text: #1F2A33;
+  --color-text-sub: #4A5560;
+  --color-primary: #1F5F8B;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #C98A1B;      /* 印・しおり。文字には使わない */
+  --color-correct: #2A7354;
+  --color-hint-bg: #E8F1F6;
+  --color-card-bg: #FBF6E9;
+  --color-ruby: #4A5560;
+  --color-focus: #1F5F8B;
+  --color-line: #D9D2C0;
+  --color-border: #D9D2C0;
+  --bottom-bar-h: 72px;
+
+  /* --- 余白・角丸 --- */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-s: 6px; --radius-m: 10px; --radius-l: 16px;
+
+  /* --- 文字 --- */
+  --font-size-xs: 0.875rem;  /* 14px 下限 */
+  --font-size-s: 1rem;       /* 16px */
+  --font-size-m: 1.125rem;   /* 18px 本文 */
+  --font-size-l: 1.375rem;   /* 22px 問題文 */
+  --font-size-xl: 1.625rem;  /* 26px 見出し */
+  --line-height-body: 1.7;
+  --line-height-ruby: 1.9;
+  --font-family-body: "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, "Noto Sans JP", sans-serif;
+  --font-family-heading: "BIZ UDPGothic", var(--font-family-body);
+  --font-scale: 1;
+
+  /* --- 操作・レイアウト --- */
+  --tap-min: 44px;
+  --tap-main: 56px;
+  --content-max: 560px;
+  --motion-duration: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --char-size: 56px;
+  --safe-top: 47px;
+  --safe-bottom: 34px;
+
+  /* --- 絵（SVG）の色。トークンから作る --- */
+  --art-line: #1F2A33;
+  --art-hair: #34414C;
+  --art-skin: #F0D9C0;
+  --art-indigo: #1F5F8B;
+  --art-mustard: #C98A1B;
+  --art-cream: #F3EAD3;
+  --art-sky: #E8F1F6;
+  --art-leaf: #5E8466;
+  --art-leaf2: #7E9C7A;
+  --art-leaf3: #B7CBB0;
+  --art-trunk: #7B6247;
+  --art-ground: #E6DBC1;
+  --art-light: #FFF5D6;
+  --art-wall: #FBF6E9;
+  --art-roof: #6E8696;
+  --art-roof2: #B0805A;
+
+  /* --- 背景の方眼（ごく薄く） --- */
+  --grid-line: rgba(31, 95, 139, 0.045);
+}
+
+/* 低刺激版: <html data-calm="on"> を付けるだけで切り替わる */
+html[data-calm="on"] {
+  --color-bg: #F2F1EC;
+  --color-surface: #FAF9F5;
+  --color-text: #2A3036;
+  --color-text-sub: #525A61;
+  --color-primary: #3F6177;
+  --color-accent: #A8946A;
+  --color-correct: #4F7263;
+  --color-hint-bg: #ECEFF0;
+  --color-card-bg: #F5F2EA;
+  --color-ruby: #525A61;
+  --color-focus: #3F6177;
+  --motion-duration: 0ms;
+  --char-size: 40px;
+
+  --art-line: #2A3036;
+  --art-hair: #3E464D;
+  --art-skin: #EADCCD;
+  --art-indigo: #3F6177;
+  --art-mustard: #A8946A;
+  --art-cream: #EEE9DE;
+  --art-sky: #ECEFF0;
+  --art-leaf: #6F8573;
+  --art-leaf2: #899A88;
+  --art-leaf3: #C4CCC0;
+  --art-trunk: #7D7062;
+  --art-ground: #E5E0D4;
+  --art-light: #F5F2E8;
+  --art-wall: #F5F2EA;
+  --art-roof: #85919B;
+  --art-roof2: #A39483;
+
+  --grid-line: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-duration: 0ms; }
+}
+
