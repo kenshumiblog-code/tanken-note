@@ -34,7 +34,7 @@
     var adjacent=unchanged.filter(function(index){return answer.some(function(pos){return Math.abs(index%cols-pos%cols)+Math.abs(Math.floor(index/cols)-Math.floor(pos/cols))===1;});});
     if(!adjacent.length)throw new Error('spot: adjacent');
     distractors.push({value:answer.concat([R.pick(rng,adjacent)]).sort(function(a,b){return a-b;}),kind:'extra'});
-    var p={type:'spot_change',no:8,seed:args.seed,level:level,tier:tier,prompt:'{変|か}わったところが'+count+'つある。後の絵でタップしよう',params:{cols:cols,rows:rows,before:before,after:after,objects:objects,changes:changes},answer:answer,distractors:distractors,explainVars:{count:count}};
+    var p={type:'spot_change',no:8,seed:args.seed,level:level,tier:tier,prompt:'変わったところが'+count+'つある。後の絵でタップしよう',params:{cols:cols,rows:rows,before:before,after:after,objects:objects,changes:changes},answer:answer,distractors:distractors,explainVars:{count:count}};
     var v=validate(p);if(!v.ok)throw new Error('spot: '+v.reasons.join(','));return p;
   }
   function generate(args){

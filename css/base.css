@@ -8,3 +8,6 @@
 .row > input{min-width:0;flex:1}.row > .btn{flex-shrink:0}
 #explain{scroll-margin-top:max(env(safe-area-inset-top), 16px)}
 .storage-warning{position:fixed;z-index:20;top:0;left:0;right:0;padding:8px 16px;background:#fff2c6;color:#222;font-size:16px}
+
+ruby{ruby-position:over;ruby-align:center}rt{font-size:.5em;line-height:1;color:var(--color-ruby)}
+html[data-ruby="on"]{--bottom-bar-h:80px}html[data-ruby="on"] body{line-height:var(--line-height-ruby)}html[data-ruby="on"] h1,html[data-ruby="on"] h2{line-height:1.8}html[data-ruby="on"] .question-title{line-height:1.9}html[data-ruby="on"] .btn{line-height:1.5;padding-top:10px}.tier-badge ruby,.stamp small ruby,.desk-cell ruby,.seat ruby{white-space:nowrap}

@@ -108,7 +108,7 @@
       var value=candidates.find(function(o){return !seen.has(o.join(','));});
       if(value){seen.add(value.join(','));distractors.push({value:value,kind:'skip_'+category(clue),clue:i});}
     });
-    var p={type:'seat_logic',no:13,seed:args.seed,level:level,tier:tier,prompt:'{条件|じょうけん}カードに合うように、'+n+'人をいすに{並|なら}べよう',params:{names:names.slice(0,n),clues:clues.map(function(c){return Object.assign({},c,{text:clueText(c)});})},answer:answer,distractors:distractors,explainVars:{order:answer.map(function(i){return names[i];}).join('、')}};
+    var p={type:'seat_logic',no:13,seed:args.seed,level:level,tier:tier,prompt:'条件カードに合うように、'+n+'人をいすに並べよう',params:{names:names.slice(0,n),clues:clues.map(function(c){return Object.assign({},c,{text:clueText(c)});})},answer:answer,distractors:distractors,explainVars:{order:answer.map(function(i){return names[i];}).join('、')}};
     var v=validate(p);if(!v.ok)throw new Error('seat: '+v.reasons.join(','));return p;
   }
   function check(p,response){

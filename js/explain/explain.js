@@ -12,7 +12,7 @@
        node explain.js  → このサンプルの3帯の文を出力
    ------------------------------------------------------------
    文の書き方
-     {漢字|よみ}  … ふりがな（ルビ）。toHTML で <ruby> に、toPlain で漢字だけになる
+     漢字  … ふりがな（ルビ）。toHTML で <ruby> に、toPlain で漢字だけになる
      %ans% %n%   … 選択肢の番号（①〜④）
      %dir% %deg% … 正解までの回し方（右/左, 90 など）
      %from% %to% %feature% … 見本の特徴（どこの何が、回すとどこへ行くか）
@@ -88,30 +88,30 @@
       kids: {
         style: { script: 'hiragana', ruby: false, maxSentences: 1, show: ['animation', 'picture'] },
         title: 'かいせつ',
-        body: 'みほんを まわすと、%ans%と おなじに なるよ。',
-        bodyGeneric: 'みほんを まわすと、%ans%と おなじに なるよ。',
-        othersTitle: 'ほかの かたちは？',
+        body: '見本を 回すと、%ans%と 同じに なるよ。',
+        bodyGeneric: '見本を 回すと、%ans%と 同じに なるよ。',
+        othersTitle: 'ほかの 形は？',
         others: {
-          mirror: '%n%は うらがえしの かたちだよ。',
-          mirror_rot: '%n%%mo% うらがえしの かたちから できているよ。',
+          mirror: '%n%は 裏返しの 形だよ。',
+          mirror_rot: '%n%%mo% 裏返しの 形から できているよ。',
           shifted: '%n%は ますが ひとつ ちがう ところに あるよ。'
         },
         retry: {
-          mirror: '%n%は うらがえしの かたちだよ。まわすだけで かさなるかな？',
-          mirror_rot: '%n%は うらがえして まわした かたちだよ。まわすだけで かさなるかな？',
-          shifted: '%n%は ますが ひとつ ちがう ところに あるよ。よく みてみよう。'
+          mirror: '%n%は 裏返しの 形だよ。回すだけで 重なるかな？',
+          mirror_rot: '%n%は 裏返して 回した 形だよ。回すだけで 重なるかな？',
+          shifted: '%n%は ますが ひとつ ちがう ところに あるよ。よく 見てみよう。'
         }
       },
       ten: {
         style: { script: 'kanji+ruby', ruby: true, maxSentences: 2, breakSentences: true, show: ['animation', 'text', 'others'] },
-        title: '{解説|かいせつ}',
-        body: '回しても、マスのつながり方は{変|か}わらないよ。見本の『%from%の%feature%』が%to%に来るまで回すと、%ans%と同じになるんだ。',
-        bodyGeneric: '回しても、マスのつながり方は{変|か}わらないよ。見本を%dir%に%deg%°回すと、%ans%と同じになるんだ。',
+        title: '解説',
+        body: '回しても、マスのつながり方は変わらないよ。見本の『%from%の%feature%』が%to%に来るまで回すと、%ans%と同じになるんだ。',
+        bodyGeneric: '回しても、マスのつながり方は変わらないよ。見本を%dir%に%deg%°回すと、%ans%と同じになるんだ。',
         othersTitle: 'ほかの形はどうして？',
         others: {
-          mirror: '%n%は見本を{裏|うら}返した形だよ。回すだけでは重ならないんだ。',
-          mirror_rot: '%n%%mo%{裏|うら}返しの形が元になっているよ。',
-          shifted: '%n%は、マスが1つ{別|べつ}の場所にあるよ。'
+          mirror: '%n%は見本を裏返した形だよ。回すだけでは重ならないんだ。',
+          mirror_rot: '%n%%mo%裏返しの形が元になっているよ。',
+          shifted: '%n%は、マスが1つ別の場所にあるよ。'
         },
         // まちがえたときの声かけ（データのみ。いまの画面には出さない）
         retry: {
@@ -284,10 +284,10 @@
       var result = response == null ? null : root.Chiiku.seat.check(problem, response);
       var clue = result && problem.params.clues[result.detail];
       if (clue) {
-        var n = result.detail + 1, name = problem.params.names[clue.a], prefix = '{条件|じょうけん}' + n + '「' + clue.text + '」';
+        var n = result.detail + 1, name = problem.params.names[clue.a], prefix = '条件' + n + '「' + clue.text + '」';
         if(result.kind==='violate_pos') messages[result.kind]=prefix+'を、もう一度見てみよう。'+name+'のいすは、もう決まっているよ。';
-        if(result.kind==='violate_not') messages[result.kind]='{条件|じょうけん}'+n+'は「〜ではない」のカードだよ。'+name+'のいすを{確|たし}かめよう。';
-        if(result.kind==='violate_order') messages[result.kind]=prefix+'の、右と左を{確|たし}かめよう。';
+        if(result.kind==='violate_not') messages[result.kind]='条件'+n+'は「〜ではない」のカードだよ。'+name+'のいすを確かめよう。';
+        if(result.kind==='violate_order') messages[result.kind]=prefix+'の、右と左を確かめよう。';
         if(result.kind==='violate_adjacent') messages[result.kind]=prefix+'に合っているか、となりを見てみよう。';
       }
     }
@@ -308,34 +308,34 @@
       var text = messages[d.kind] || data[1];
       if (band !== 'kids' && problem.type === 'seat_logic' && d.kind === 'reversed') {
         var failed = problem.params.clues.findIndex(function(clue){return !root.Chiiku.seat.matches(d.value,clue);});
-        if(failed>=0) text='左右をぎゃくにすると、{条件|じょうけん}'+(failed+1)+'「'+problem.params.clues[failed].text+'」に合わなくなるよ。';
+        if(failed>=0) text='左右をぎゃくにすると、条件'+(failed+1)+'「'+problem.params.clues[failed].text+'」に合わなくなるよ。';
       }
-      if (band !== 'kids' && problem.type === 'seat_logic' && d.clue !== undefined) text = '{条件|じょうけん}' + (d.clue + 1) + 'がなければ、この{並|なら}びでもよくなるよ。だから、この条件も{必要|ひつよう}なんだ。';
+      if (band !== 'kids' && problem.type === 'seat_logic' && d.clue !== undefined) text = '条件' + (d.clue + 1) + 'がなければ、この並びでもよくなるよ。だから、この条件も必要なんだ。';
       others.push({kind:d.kind,text:text,value:d.value});
     });
-    return {title:band === 'kids' ? 'かいせつ' : '{解説|かいせつ}', body:body, steps:[], others:others, retry:messages, style:{ruby:band === 'ten'}, hints:api.hints(problem, band), outside:api.outside(problem, band)};
+    return {title:band === 'kids' ? 'かいせつ' : '解説', body:body, steps:[], others:others, retry:messages, style:{ruby:band === 'ten'}, hints:api.hints(problem, band), outside:api.outside(problem, band)};
   };
   api.hints = function (problem, band) {
-    if (band === 'kids') return ['よく みてみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'];
+    if (band === 'kids') return ['よく 見てみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'];
     var hints = root.Chiiku.explainTemplates.hints[problem.type].slice();
     if (problem.type === 'rotate_match') {
       var turn = problem.params.turns, dir = turn === 3 ? '左' : '右', degrees = turn === 2 ? 180 : 90;
       var mirror = problem.distractors.find(function (d) { return d.kind === 'mirror'; });
       hints[1] = '見本を' + dir + 'に' + degrees + '°回したら、とび出したマスはどこに行くかな。';
-      if (mirror) hints[2] = LABELS[mirror.value] + 'は{裏|うら}返した形だよ。のこりの中から{探|さが}そう。';
+      if (mirror) hints[2] = LABELS[mirror.value] + 'は裏返した形だよ。のこりの中から探そう。';
     }
     if (problem.type === 'seat_logic') {
       var name = problem.params.names[problem.answer[0]];
-      hints[2] = name + 'は左から1番目だよ。のこりを{条件|じょうけん}で決めよう。';
+      hints[2] = name + 'は左から1番目だよ。のこりを条件で決めよう。';
     }
     if (problem.type === 'spot_change') {
       var pos = problem.answer[0], cols = problem.params.cols;
-      hints[1] = (Math.floor(pos / cols) === 0 ? '上' : '下') + 'の{段|だん}を、よく見てみよう。';
+      hints[1] = (Math.floor(pos / cols) === 0 ? '上' : '下') + 'の段を、よく見てみよう。';
       hints[2] = (Math.floor(pos / cols) + 1) + '段目の左から' + (pos % cols + 1) + '番目を見てみよう。';
     }
     if (problem.type === 'predict_path' && problem.tier !== 'easy') {
       var leverStep = problem.params.trace.find(function (step) { return step.kind === 'lever'; });
-      if (leverStep) hints[2] = 'レバーを通ったあと、★の{扉|とびら}は' + (leverStep.door ? 'あいている' : 'しまっている') + 'よ。';
+      if (leverStep) hints[2] = 'レバーを通ったあと、★の扉は' + (leverStep.door ? 'あいている' : 'しまっている') + 'よ。';
     }
     return hints;
   };
@@ -350,12 +350,12 @@
           messages[kind] = band === 'kids' ? pair[1] : (catalogue.special[type][kind] || pair[1]);
           retry[kind] = messages[kind];
         });
-        api.TEMPLATES[type][band] = {title:band === 'kids'?'かいせつ':'{解説|かいせつ}',body:pair[0],others:messages,retry:retry,hints:band === 'kids' ? ['よく みてみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'] : catalogue.hints[type].slice(),outside:api.outside({type:type},band),style:{ruby:band === 'ten'}};
+        api.TEMPLATES[type][band] = {title:band === 'kids'?'かいせつ':'解説',body:pair[0],others:messages,retry:retry,hints:band === 'kids' ? ['よく 見てみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'] : catalogue.hints[type].slice(),outside:api.outside({type:type},band),style:{ruby:band === 'ten'}};
       });
     });
     ['kids','ten','teen'].forEach(function (band) {
       var template = api.TEMPLATES.rotate_match[band];
-      template.hints = band === 'kids' ? ['よく みてみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'] : catalogue.hints.rotate_match.slice();
+      template.hints = band === 'kids' ? ['よく 見てみよう。','ひとつずつ かんがえよう。','もういちど みてみよう。'] : catalogue.hints.rotate_match.slice();
       template.outside = api.outside({type:'rotate_match'},band);
     });
   }

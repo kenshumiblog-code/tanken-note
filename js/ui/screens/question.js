@@ -8,7 +8,7 @@
  html+=questionBody(cur,false)+'<p class="status" role="status" aria-live="polite">'+ruby(cur.notice||'')+'</p>';
  html+='<div class="decide-dock">';
  if(no===16&&cur.predicted){var reached=cur.step>=p.params.trace.length-1;html+='<p>'+(!cur.step?'どう動くか見てみよう。':reached?'出口についたよ。':'1段ずつ、球の道をたどっているよ。')+'</p>';if(!reached){if(C.explain.motionOK(document)&&!(demo&&query.get('motion')==='off'))html+=btn('動かす','machine-run','primary block');html+=btn('1段ずつ見る','machine-step','block');}else html+=btn('答え合わせへ','machine-result','primary block');}
- else {html+=btn(no===16?'これで予想する':'これにする','submit','primary block',isReady(cur)?'':'disabled');if(!isReady(cur))html+='<p class="muted">'+ruby('{選|えら}んでから{押|お}してね。')+'</p>';if(no===16)html+=btn('予想せずに見る','machine-skip','block');}
+ else {html+=btn(no===16?'これで予想する':'これにする','submit','primary block',isReady(cur)?'':'disabled');if(!isReady(cur))html+='<p class="muted">'+ruby('選んでから押してね。')+'</p>';if(no===16)html+=btn('予想せずに見る','machine-skip','block');}
  html+='</div>';return shell(html,btn('ヒント','hint','small')+btn('わからない','dontknow','small')+btn('やすむ','rest','small'));}
     return ({question:question})[name](value);
   };
