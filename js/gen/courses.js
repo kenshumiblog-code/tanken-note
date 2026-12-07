@@ -1,0 +1,14 @@
+(function(root){'use strict';var C=root.Chiiku;
+var TIERS={easy:{label:'やさしい',dots:1,level:4},normal:{label:'ふつう',dots:2,level:null},hard:{label:'{難|むずか}しい',dots:3,level:8}};
+var list=[{id:'elem_low',name:'はらっぱコース',guide:'めやす：小学1・2年くらい',note:'やさしい問題と、おはなし。',tiers:['easy'],band:'kids',ruby:'some',storyTier:'easy',icon:'elem_low'},{id:'elem_mid',name:'もりコース',guide:'めやす：小学3・4年くらい',note:'ふつうの問題と、おはなし。',tiers:['normal'],band:'ten',ruby:'some',storyTier:'normal',icon:'elem_mid'},{id:'elem_up',name:'やまコース',guide:'めやす：小学5年〜中学生くらい',note:'ふつうと、{難|むずか}しい問題。',tiers:['normal','hard'],band:'teen',ruby:'some',storyTier:'hard',icon:'elem_up'},{id:'adult',name:'おとなコース',guide:'めやす：おとなの人',note:'{難|むずか}しい問題から、ぜんぶ。',tiers:['hard','normal','easy'],band:'teen',ruby:'off',storyTier:'hard',icon:'adult'}],IDS=list.map(function(c){return c.id;}),nos=[1,13,8,16],ALL_STAGE_IDS=nos.flatMap(function(n){return ['easy','normal','hard'].map(function(t){return 'q'+n+'.'+t;});}).concat('story.s3e01');
+function find(id){var c=list.find(function(x){return x.id===id;});if(!c)throw Error('コースがありません');return c;}
+function parse(id){if(id==='story.s3e01')return {kind:'story',no:28,tier:null};var m=/^q(1|13|8|16)\.(easy|normal|hard)$/.exec(id);if(!m)throw Error('ステージがありません');return {kind:'q',no:Number(m[1]),tier:m[2]};}
+function levelFor(id,c){var p=parse(id),tier=p.tier||find(c).storyTier;return TIERS[tier].level||C.registry.find(p.no).level;}
+function stagesFor(id,opts){var c=find(id),a=[];nos.forEach(function(n){var tiers=c.tiers.concat(opts&&opts.all?['easy','normal','hard'].filter(function(t){return !c.tiers.includes(t);}):[]);tiers.forEach(function(t){var item=C.registry.find(n),sid='q'+n+'.'+t;a.push({id:sid,no:n,tier:t,level:levelFor(sid,id),title:item.title,label:item.label,type:item.type,inCourse:c.tiers.includes(t),week:1});});});var item=C.registry.find(28);a.push({id:'story.s3e01',no:28,tier:null,level:levelFor('story.s3e01',id),title:item.title,label:item.label,type:item.type,inCourse:true,week:1});return a;}
+function defaultStage(id,no){return Number(no)===28?'story.s3e01':'q'+no+'.'+find(id).tiers[0];}
+function done(p,c,id){return !!(p.courses[c]&&p.courses[c].stages[id]&&p.courses[c].stages[id].done);}
+function firstOpen(p,c){var s=stagesFor(c).find(function(x){return !done(p,c,x.id);});return s?s.id:null;}
+function nextAfter(p,c,id){var s=stagesFor(c),i=s.findIndex(function(x){return x.id===id;}),a=s.slice(i+1).concat(s.slice(0,i+1)),n=a.find(function(x){return !done(p,c,x.id);});return n?n.id:null;}
+function percent(p,c){var s=stagesFor(c),n=s.filter(function(x){return done(p,c,x.id);}).length;return {done:n,total:s.length,pct:Math.floor(n*100/s.length)};}
+C.courses={DEFAULT:'elem_mid',TIERS:TIERS,list:list,IDS:IDS,ALL_STAGE_IDS:ALL_STAGE_IDS,find:find,parse:parse,levelFor:levelFor,stagesFor:stagesFor,defaultStage:defaultStage,firstOpen:firstOpen,nextAfter:nextAfter,percent:percent};
+})(typeof globalThis!=='undefined'?globalThis:this);

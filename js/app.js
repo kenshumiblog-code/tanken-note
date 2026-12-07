@@ -2,7 +2,7 @@
  'use strict';
  var C=root.Chiiku,app=document.getElementById('app'),query=new URLSearchParams(location.search),demo=query.get('demo')==='1';
  var adapter;try{adapter=demo?new C.storage.MemoryAdapter():new C.storage.LocalStorageAdapter();}catch(error){app.textContent='保存場所を開けませんでした。ブラウザの保存設定を確認してください。';return;}
- var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null};
+ var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages'};
  var lastRenderedHash = null, renderVersion=0, actionPending=false;
  var icons={compass:'✥',star:'★',leaf:'♧',moon:'☾',bird:'♢',mountain:'△'};
  var iconNames={compass:'コンパス',star:'星',leaf:'葉',moon:'月',bird:'鳥',mountain:'山'};
@@ -15,21 +15,29 @@
  function goRest(){state.returnTo=location.hash||'#/home';route('#/rest');}
  function save(){if(!state.session||!state.progress)return Promise.resolve();return adapter.saveProgress(state.session.profileId,state.progress).then(function(){var old=document.getElementById('storage-warning');if(old)old.remove();}).catch(function(error){if(!document.getElementById('storage-warning')){var warning=document.createElement('div');warning.id='storage-warning';warning.className='storage-warning';warning.setAttribute('role','alert');warning.textContent='保存できませんでした。空き容量やブラウザの保存設定を確認してください。';document.body.appendChild(warning);}throw error;});}
  function settings(){if(!state.progress)return;var s=state.progress.settings;['calm','ruby','text','age'].forEach(function(k){document.documentElement.dataset[k]=s[k];});}
- function nextItem(){return C.registry.items.find(function(item){return !state.progress.items[item.no].done;});}
+ function nextItem(){var id=C.courses.firstOpen(state.progress,state.progress.settings.course);return id?C.courses.stagesFor(state.progress.settings.course).find(function(x){return x.id===id;}):null;}
+ function openStage(id){var p=C.courses.parse(id);state.stage=id;state.current=null;route(p.no===28?'#/story/1':'#/q/'+p.no);}
+ function stageData(id,course){var c=state.progress.courses[course||state.progress.settings.course];return c&&c.stages[id]||{done:false,attempts:[]};}
+ function meter(course){var v=C.courses.percent(state.progress,course);return '<p>やったステージ '+v.done+' / '+v.total+'（'+v.pct+'%）</p><div class="meter" role="progressbar" aria-label="やったステージ" aria-valuemin="0" aria-valuemax="'+v.total+'" aria-valuenow="'+v.done+'"><div style="width:'+v.pct+'%"></div></div>';}
+ function tier(t){var x=C.courses.TIERS[t];return '<span class="tier-badge" aria-label="難しさ：'+esc(x.label.replace(/\{([^|]+)\|[^}]+\}/g,'$1'))+'">'+C.svg.tierDots(x.dots)+ruby(x.label)+'</span>';}
+ function courseCards(action,selected){return '<div class="grid2 course-grid">'+C.courses.list.map(function(c){return '<button type="button" class="choice '+(selected===c.id?'selected':'')+'" data-action="'+action+'" data-value="'+c.id+'" aria-pressed="'+(selected===c.id)+'">'+C.svg.course(c.id)+'<strong>'+c.name+'</strong><small>'+c.guide+'<br>'+ruby(c.note)+'</small>'+(state.progress&&state.progress.settings.course===c.id?'<small>いまのコース</small>':'')+'</button>';}).join('')+'</div>';}
+ function stageLabel(id){var p=C.courses.parse(id);return C.registry.find(p.no).title+(p.tier?'（'+C.courses.TIERS[p.tier].label+'）':'');}
  function dateKey(){return C.clock.localDate(demo&&query.get('now')?query.get('now'):null);}
  function limitReached(){return state.progress.daily.seconds>=60*(state.progress.settings.dailyLimitMin+(state.progress.daily.extraMin||0));}
- function currentQuestion(no,force){
-   if(state.current&&state.current.no===no&&!force)return state.current;
-   var item=C.registry.find(no),attempts=state.progress.items[no].attempts.length;
-   var seed=attempts?C.rng.seedFor(state.session.profileId,no,attempts):undefined;
+ function currentQuestion(stage,force){
+   var course=state.progress.settings.course;if(typeof stage==='number')stage=state.stage&&C.courses.parse(state.stage).no===stage?state.stage:C.courses.defaultStage(course,stage);state.stage=stage;
+   if(state.current&&state.current.stageId===stage&&state.current.course===course&&!force)return state.current;
+   var parsed=C.courses.parse(stage),no=parsed.no,item=C.registry.find(no),attempts=stageData(stage,course).attempts.length;
+   var seed=attempts?C.rng.seedFor(state.session.profileId,course==='elem_mid'&&parsed.tier==='normal'?no:stage+'@'+course,attempts):item.seed;
    if(demo&&query.has('seed'))seed=Number(query.get('seed'));
-   var level=demo&&query.has('level')?Number(query.get('level')):item.level;
-   var p=C.registry.generate(no,{seed:seed,level:level,fixed:attempts?null:undefined});
-   state.current={no:no,problem:p,seed:p.seed,level:level,tries:0,hintsShown:0,response:no===8?[]:no===13?Array(p.answer.length).fill(null):null,result:null,started:Date.now(),step:0,marked:[],selectedChip:null};return state.current;
+   var level=demo&&query.has('level')?Number(query.get('level')):C.courses.levelFor(stage,course);
+   var fixed=no===28?'S3-E01':!attempts&&parsed.tier==='normal'?item.fixed:null;
+   var p=C.registry.generate(no,{seed:seed,level:level,fixed:fixed});
+   state.current={no:no,stageId:stage,course:course,problem:p,seed:p.seed,level:level,tries:0,hintsShown:0,response:no===8?[]:no===13?Array(p.answer.length).fill(null):null,result:null,started:Date.now(),step:0,marked:[],selectedChip:null};return state.current;
  }
- async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=state.progress.items[cur.no],wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
- function qHeader(p){var index=C.registry.items.findIndex(function(i){return i.no===p.no;});return '<div class="topbar q-header"><div><div>ミッション 5問中'+(index+1)+'問目</div><span class="progress-boxes">'+C.registry.items.map(function(it,i){return state.progress.items[it.no].done?'■':i===index?'▣':'□';}).join(' ')+'</span></div><img src="assets/img/mio_think.png" alt=""></div><span class="label">'+C.registry.find(p.no).label+'</span>';}
- function screenContext(){return {C:C,state:state,adapter:adapter,esc:esc,ruby:ruby,btn:btn,shell:shell,icons:icons,iconNames:iconNames,top:top,nextItem:nextItem,save:save,currentQuestion:currentQuestion,qHeader:qHeader,questionBody:questionBody,isReady:isReady,labels:labels,demo:demo,query:query};}
+ async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=C.storage.ensureStage(state.progress,cur.course,cur.stageId),wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
+ function qHeader(p){var course=state.progress.settings.course,all=C.courses.stagesFor(course),index=all.findIndex(function(x){return x.id===state.stage;}),heading=index<0?ruby('ほかの{難|むずか}しさ'):'ステージ '+(index+1)+' / '+all.length;return '<div class="topbar q-header"><div>'+C.courses.find(course).name+'　'+heading+(all.length<=5&&index>=0?'<div class="progress-boxes">'+all.map(function(x,i){return stageData(x.id).done?'■':i===index?'▣':'□';}).join(' ')+'</div>':'')+'</div><img src="assets/img/mio_think.png" alt=""></div><span class="label">'+C.registry.find(p.no).label+'</span> '+(state.stage&&C.courses.parse(state.stage).tier?tier(C.courses.parse(state.stage).tier):'');}
+ function screenContext(){return {C:C,state:state,adapter:adapter,esc:esc,ruby:ruby,btn:btn,shell:shell,icons:icons,iconNames:iconNames,top:top,nextItem:nextItem,save:save,currentQuestion:currentQuestion,qHeader:qHeader,questionBody:questionBody,isReady:isReady,labels:labels,demo:demo,query:query,meter:meter,tier:tier,courseCards:courseCards,stageData:stageData,stageLabel:stageLabel};}
  function profilesView(value){return C.screens['profile'](screenContext(),'profilesView',value);}
  function newProfile(value){return C.screens['profile-new'](screenContext(),'newProfile',value);}
  function home(value){return C.screens['home'](screenContext(),'home',value);}
@@ -59,6 +67,8 @@
    else if(/^#\/story\/ask\/[12]$/.test(hash)){var ask=Number(hash.split('/')[3]);if(ask===1&&state.current&&state.current.no===28&&state.current.result){route('#/story/ask/1/result');return;}html=storyAsk(ask);}
    else if(hash==='#/story/end')html=storyEnd();
    else if(hash==='#/progress')html=progress();
+   else if(hash==='#/stages')html=C.screens.stages(screenContext());
+   else if(hash==='#/courses')html=C.screens.courses(screenContext());
    else if(hash==='#/rest')html=rest();
    else if(hash==='#/view')html=view();
    else if(hash==='#/parent')html=parent();
@@ -71,20 +81,30 @@
    else if(hash !== lastRenderedHash)window.scrollTo(0,0);
    lastRenderedHash=hash;
  }
- async function signedIn(session){state.session=session;state.progress=await adapter.loadProgress(session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};state.notice='';settings();route('#/home');}
+ async function signedIn(session,created){state.session=session;state.progress=await adapter.loadProgress(session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};if(created){var c=C.courses.find(state.selectedCourse);state.progress.settings.course=c.id;state.progress.settings.age=c.band;state.progress.settings.ruby=c.ruby;C.storage.ensureCourse(state.progress,c.id);await save();}state.stage=null;state.current=null;state.notice='';settings();route('#/home');}
  function field(id){var el=document.getElementById(id);return el?el.value:'';}
  function say(text){var el=document.querySelector('[role=status]');if(el)el.textContent=text;else state.notice=text;}
  async function onAction(el){var action=el.dataset.action,value=el.dataset.value,cur=state.current,p=cur&&cur.problem;
   switch(action){
    case 'profiles':state.notice='';route('#/profiles');break;
-   case 'new-profile':state.notice='';route('#/profiles/new');break;
+   case 'new-profile':state.notice='';state.selectedCourse='elem_mid';route('#/profiles/new');break;
    case 'toggle-pass':{var input=document.getElementById('pass');input.type=input.type==='password'?'text':'password';el.textContent=input.type==='password'?'見る':'かくす';break;}
    case 'icon':state.selectedIcon=value;document.querySelectorAll('[data-action=icon]').forEach(function(b){var chosen=b.dataset.value===value;b.classList.toggle('selected',chosen);b.setAttribute('aria-pressed',chosen);b.innerHTML=C.svg.icon(b.dataset.value)+(chosen?' ✓':'');});break;
-   case 'signin':case 'create':{var name=field('name'),pass=field('pass'),remember=document.getElementById('remember').checked;if(!name.trim()){say('名前を入れてね。');break;}if(!pass){say('合言葉を入れてね。');break;}try{var s=action==='create'?await adapter.createProfile({name:name,passphrase:pass,icon:state.selectedIcon,remember:remember}):await adapter.signIn(name,pass,{remember:remember});await signedIn(s);}catch(e){say(({BAD_CREDENTIALS:'名前か合言葉が、ちがうみたい。もう一度見てみよう。',NAME_TAKEN:'その名前は、もう使われているよ。ほかの名前にしてね。',INVALID_NAME:'名前は1〜12文字にしてね。',INVALID_PASSPHRASE:'合言葉は4文字以上にしてね。'})[e.code]||'保存できませんでした。');}break;}
+   case 'signin':case 'create':{var name=field('name'),pass=field('pass'),remember=document.getElementById('remember').checked;if(!name.trim()){say('名前を入れてね。');break;}if(!pass){say('合言葉を入れてね。');break;}try{var s=action==='create'?await adapter.createProfile({name:name,passphrase:pass,icon:state.selectedIcon,remember:remember}):await adapter.signIn(name,pass,{remember:remember});await signedIn(s,action==='create');}catch(e){say(({BAD_CREDENTIALS:'名前か合言葉が、ちがうみたい。もう一度見てみよう。',NAME_TAKEN:'その名前は、もう使われているよ。ほかの名前にしてね。',INVALID_NAME:'名前は1〜12文字にしてね。',INVALID_PASSPHRASE:'合言葉は4文字以上にしてね。'})[e.code]||'保存できませんでした。');}break;}
    case 'remembered':await signedIn(await adapter.signInRemembered(value));break;
    case 'home':route('#/home');break;
-   case 'open-q':{var no=Number(value);state.current=null;if(no===28)route('#/story/1');else route('#/q/'+no);break;}
-   case 'story':state.current=null;route('#/story/1');break;
+   case 'stages':state.showAllTiers=false;route('#/stages');break;
+   case 'open-stage':openStage(value);break;
+   case 'continue':openStage(C.courses.firstOpen(state.progress,state.progress.settings.course)||C.courses.stagesFor(state.progress.settings.course)[0].id);break;
+   case 'show-all-tiers':state.showAllTiers=!state.showAllTiers;render();break;
+   case 'courses':state.coursesReturn=location.hash;state.pickedCourse=state.progress.settings.course;route('#/courses');break;
+   case 'courses-back':route(state.coursesReturn||'#/stages');break;
+   case 'course-pick':C.courses.find(value);state.pickedCourse=value;render();break;
+   case 'new-course':C.courses.find(value);state.selectedCourse=value;document.querySelectorAll('[data-action=new-course]').forEach(function(b){var chosen=b.dataset.value===value;b.classList.toggle('selected',chosen);b.setAttribute('aria-pressed',chosen);});break;
+   case 'course-set':{var c=C.courses.find(state.pickedCourse),old=state.progress.settings.course,age=state.progress.settings.age;state.progress.settings.course=c.id;state.progress.settings.age=c.band;C.storage.ensureCourse(state.progress,c.id);try{await save();}catch(e){state.progress.settings.course=old;state.progress.settings.age=age;throw e;}state.stage=null;state.current=null;state.progressCourse=null;state.notice=c.name+'にしたよ。';settings();route('#/stages');break;}
+   case 'progress-course':C.courses.find(value);state.progressCourse=value;render();break;
+   case 'open-q':openStage(C.courses.defaultStage(state.progress.settings.course,Number(value)));break;
+   case 'story':openStage('story.s3e01');break;
    case 'story-page':route('#/story/'+value);break;
    case 'story-ask':route('#/story/ask/'+value);break;
    case 'story-end':route('#/story/end');break;
@@ -121,7 +141,7 @@
    case 'machine-run':{var running=cur;if(running.animating)break;running.animating=true;function advance(){if(state.current!==running||!location.hash.match(/^#\/q\/16$/)){running.animating=false;return;}running.step=Math.min(running.step+1,running.problem.params.trace.length-1);render();if(running.step<running.problem.params.trace.length-1)setTimeout(advance,800);else running.animating=false;}setTimeout(advance,400);break;}
    case 'machine-result':await complete(cur.skipped?'skipped':cur.response===p.answer?'correct':'wrong');break;
    case 'again':{var again=cur.no;state.current=null;route('#/q/'+again);break;}
-   case 'next':if(cur.no===28){route('#/story/ask/2');break;}if(limitReached()){route('#/today-end');break;}var next=nextItem();state.current=null;if(!next)route('#/home');else if(next.no===28)route('#/story/1');else route('#/q/'+next.no);break;
+   case 'next':if(cur.no===28){route('#/story/ask/2');break;}if(limitReached()){route('#/today-end');break;}var next=C.courses.nextAfter(state.progress,cur.course,cur.stageId);state.current=null;if(!next)route('#/stages');else openStage(next);break;
   }
  }
  app.addEventListener('click',function(event){var el=event.target.closest('[data-action]');if(!el||el.disabled||actionPending)return;actionPending=true;Promise.resolve().then(function(){return onAction(el);}).catch(function(error){console.error(error);say('操作を続けられませんでした。');}).finally(function(){actionPending=false;});});
@@ -138,11 +158,15 @@
    await adapter.createProfile({name:'ゆうき',passphrase:'ゆうきのことば',icon:'compass',remember:true});
    await adapter.createProfile({name:'はな',passphrase:'はなのことば',icon:'leaf',remember:true});
    state.session=await adapter.signIn('そら','そらのことば',{remember:false});state.progress=await adapter.loadProgress(sora.profileId);
-   (query.get('done')||'').split(',').forEach(function(n){if(state.progress.items[n])state.progress.items[n].done=true;});
+   var course=C.courses.IDS.includes(query.get('course'))?query.get('course'):'elem_mid',c=C.courses.find(course);state.progress.settings.course=course;state.progress.settings.age=c.band;C.storage.ensureCourse(state.progress,course);
+   (query.get('done')||query.get('cleared')||'').split(',').filter(Boolean).forEach(function(id){try{if(/^\d+$/.test(id))id=C.courses.defaultStage(course,Number(id));C.storage.ensureStage(state.progress,course,id).done=true;}catch(e){}});
+   (query.get('best')||'').split(',').filter(Boolean).forEach(function(id){try{C.storage.ensureStage(state.progress,course,id).attempts.push({result:'correct',hints:0});}catch(e){}});
    state.progress.daily={date:dateKey(),seconds:(Number(query.get('used'))||0)*60,extraMin:0};
    ['calm','ruby','text','age'].forEach(function(k){if(query.has(k))state.progress.settings[k]=query.get(k);});settings();
+   state.showAllTiers=query.get('state')==='others';state.pickedCourse=C.courses.IDS.includes(query.get('pickcourse'))?query.get('pickcourse'):course;state.selectedCourse=state.pickedCourse;state.progressCourse=C.courses.IDS.includes(query.get('progresscourse'))?query.get('progresscourse'):null;if(state.progressCourse)C.storage.ensureCourse(state.progress,state.progressCourse);
    var screen=query.get('screen')||'home',no=Number(query.get('q')||1),cur;
-   var routes={profiles:'#/profiles','profiles-new':'#/profiles/new',home:'#/home',question:no===28?'#/story/ask/1':'#/q/'+no,result:no===28?'#/story/ask/1/result':'#/q/'+no+'/result',story:'#/story/'+(query.get('page')||1),'story-ask':'#/story/ask/'+(query.get('ask')||1),'story-result':'#/story/ask/1/result','story-end':'#/story/end',progress:'#/progress',rest:'#/rest',view:'#/view','parent-gate':'#/parent',parent:'#/parent','today-end':'#/today-end'};
+   if(query.has('stage')){try{state.stage=query.get('stage');no=C.courses.parse(state.stage).no;}catch(e){state.stage=null;}};
+   var routes={profiles:'#/profiles','profiles-new':'#/profiles/new',home:'#/home',stages:'#/stages',courses:'#/courses',question:no===28?'#/story/ask/1':'#/q/'+no,result:no===28?'#/story/ask/1/result':'#/q/'+no+'/result',story:'#/story/'+(query.get('page')||1),'story-ask':'#/story/ask/'+(query.get('ask')||1),'story-result':'#/story/ask/1/result','story-end':'#/story/end',progress:'#/progress',rest:'#/rest',view:'#/view','parent-gate':'#/parent',parent:'#/parent','today-end':'#/today-end'};
    if(['question','result','story-ask','story-result'].indexOf(screen)>=0){if(screen==='story-ask'||screen==='story-result')no=28;cur=currentQuestion(no);var pick=query.get('pick'),demoState=query.get('state')||'';
     if(pick!==null){if(no===13)cur.response=pick.split('').map(Number);else if(no===8)cur.response=pick.split(',').filter(Boolean).map(Number);else cur.response=Number(pick);}
     if(screen==='result'||screen==='story-result'){cur.result=demoState||'correct';if(pick===null)cur.response=cur.result==='correct'?cur.problem.answer:(cur.problem.distractors[0]||{}).value;}

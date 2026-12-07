@@ -3,7 +3,10 @@
   function failure(code){var e=new Error(code);e.code=code;return e;}
   function read(s,k,fallback){var v=s.getItem(k);if(v===null)return fallback;try{return JSON.parse(v);}catch(e){return fallback;}}
   function MemoryStore(){this.map=new Map();} MemoryStore.prototype.getItem=function(k){return this.map.has(k)?this.map.get(k):null;}; MemoryStore.prototype.setItem=function(k,v){this.map.set(k,String(v));}; MemoryStore.prototype.removeItem=function(k){this.map.delete(k);};
-  function blank(id){var items={};[1,13,8,16,28].forEach(function(n){items[n]={done:false,attempts:[]};}); return {version:1,profileId:id,updatedAt:new Date().toISOString(),week:1,settings:{calm:'off',ruby:'some',text:'m',age:'ten',dailyLimitMin:15},items:items,story:{'S3-E01':{page:1,done:false,feeling:null}},daily:{date:'',seconds:0,extraMin:0}};}
+  function ensureCourse(p,id){C.courses.find(id);if(!p.courses[id])p.courses[id]={stages:{},story:{'S3-E01':{page:1,done:false,feeling:null}}};var c=p.courses[id];if(!c.story)c.story={'S3-E01':{page:1,done:false,feeling:null}};return c;}
+  function ensureStage(p,id,stage){C.courses.parse(stage);var c=ensureCourse(p,id);return c.stages[stage]||(c.stages[stage]={done:false,attempts:[]});}
+  function blank(id){var p={version:2,profileId:id,updatedAt:new Date().toISOString(),week:1,settings:{calm:'off',ruby:'some',text:'m',age:'ten',dailyLimitMin:15,course:'elem_mid'},courses:{},daily:{date:'',seconds:0,extraMin:0}};C.courses.stagesFor('elem_mid').forEach(function(s){ensureStage(p,'elem_mid',s.id);});return p;}
+  function migrate(p){if(p.version===2)return p;if(p.version!==1)throw failure('INVALID_DATA');var v=JSON.parse(JSON.stringify(p));v.version=2;v.settings.course='elem_mid';v.courses={elem_mid:{stages:{},story:v.story}};[1,13,8,16,28].forEach(function(n){if(v.items[n])v.courses.elem_mid.stages[C.courses.defaultStage('elem_mid',n)]=v.items[n];});delete v.items;delete v.story;return v;}
   function Adapter(local,session,kind){this.local=local;this.session=session;this.kind=kind;}
   Adapter.prototype.profiles=function(){return read(this.local,PREFIX+'profiles',{version:1,profiles:[]});};
   Adapter.prototype.writeProfiles=function(p){this.local.setItem(PREFIX+'profiles',JSON.stringify(p));};
@@ -17,7 +20,7 @@
   Adapter.prototype.getSession=async function(){var s=read(this.session,PREFIX+'session',null)||read(this.local,PREFIX+'session',null);if(!s)return null;var p=this.profiles().profiles.find(function(x){return x.id===s.profileId;});return p?{profileId:p.id,name:p.name,icon:p.icon}:null;};
   Adapter.prototype.signOut=async function(){this.local.removeItem(PREFIX+'session');this.session.removeItem(PREFIX+'session');};
   Adapter.prototype.authorize=async function(id){var s=await this.getSession();if(!s||s.profileId!==id)throw failure('FORBIDDEN');};
-  Adapter.prototype.loadProgress=async function(id){await this.authorize(id);var k=PREFIX+'progress.'+id, p=read(this.local,k,null);if(!p){p=read(this.local,k+'.bak',null);if(p)this.local.setItem(k,JSON.stringify(p));}return p||blank(id);};
+  Adapter.prototype.loadProgress=async function(id){await this.authorize(id);var k=PREFIX+'progress.'+id, p=read(this.local,k,null);if(!p){p=read(this.local,k+'.bak',null);}return p?migrate(p):blank(id);};
   Adapter.prototype.saveProgress=async function(id,p){
     await this.authorize(id);
     var k=PREFIX+'progress.'+id, old=this.local.getItem(k), data=JSON.stringify(p);
@@ -26,17 +29,21 @@
       this.local.setItem(k,data);
     } catch(e) {
       if(e.name!=='QuotaExceededError')throw e;
-      var trimmed=JSON.parse(data);
-      Object.keys(trimmed.items).forEach(function(n){trimmed.items[n].attempts=trimmed.items[n].attempts.slice(-50);});
-      // A stale backup can consume the space needed for the shorter record.
+      var trimmed=JSON.parse(data), saved=false;
       this.local.removeItem(k+'.bak');
-      this.local.setItem(k,JSON.stringify(trimmed));
+      for(var limit of [50,20]){Object.keys(trimmed.courses).forEach(function(c){Object.keys(trimmed.courses[c].stages).forEach(function(id){var stage=trimmed.courses[c].stages[id];stage.attempts=stage.attempts.slice(-limit);});});try{this.local.setItem(k,JSON.stringify(trimmed));saved=true;break;}catch(err){if(err.name!=='QuotaExceededError')throw err;}}
+      if(!saved)throw e;
       if(old!==null){try{this.local.setItem(k+'.bak',old);}catch(backupError){if(backupError.name!=='QuotaExceededError')throw backupError;}}
     }
   };
-  Adapter.prototype.exportData=async function(id){return JSON.stringify({version:1,progress:await this.loadProgress(id)});};
-  Adapter.prototype.importData=async function(json){var data=typeof json==='string'?JSON.parse(json):json,s=await this.getSession();if(!s)throw failure('FORBIDDEN');var p=data.progress;if(!p||p.version!==1||!p.items||!p.settings||!p.story||!p.story['S3-E01']||!p.daily||![1,13,8,16,28].every(function(n){var item=p.items[n];return item&&typeof item.done==='boolean'&&Array.isArray(item.attempts);})||!['on','off'].includes(p.settings.calm)||!['some','off'].includes(p.settings.ruby)||!['m','l','xl'].includes(p.settings.text)||!['kids','ten','teen'].includes(p.settings.age)||![10,15,20].includes(p.settings.dailyLimitMin)||typeof p.daily.seconds!=='number'||!Number.isFinite(p.daily.seconds)||p.daily.seconds<0||typeof p.daily.extraMin!=='number'||!Number.isFinite(p.daily.extraMin)||p.daily.extraMin<0)throw failure('INVALID_DATA');p.profileId=s.profileId;await this.saveProgress(s.profileId,p);return p;};
+  Adapter.prototype.exportData=async function(id){return JSON.stringify({version:2,progress:await this.loadProgress(id)});};
+  Adapter.prototype.importData=async function(json){var data;try{data=typeof json==='string'?JSON.parse(json):json;}catch(e){throw failure('INVALID_DATA');}var session=await this.getSession();if(!session)throw failure('FORBIDDEN');var p=data&&data.progress, obj=function(x){return x&&typeof x==='object'&&!Array.isArray(x);};
+    if(!obj(p)||!obj(p.settings)||!obj(p.daily))throw failure('INVALID_DATA');var s=p.settings,d=p.daily;
+    if(!['on','off'].includes(s.calm)||!['some','off'].includes(s.ruby)||!['m','l','xl'].includes(s.text)||!['kids','ten','teen'].includes(s.age)||![10,15,20].includes(s.dailyLimitMin)||!Number.isFinite(d.seconds)||d.seconds<0||!Number.isFinite(d.extraMin)||d.extraMin<0)throw failure('INVALID_DATA');
+    if(p.version===1){if(!obj(p.items)||!obj(p.story)||!obj(p.story['S3-E01'])||![1,13,8,16,28].every(function(n){var x=p.items[n];return obj(x)&&typeof x.done==='boolean'&&Array.isArray(x.attempts);}))throw failure('INVALID_DATA');p=migrate(p);}
+    else if(p.version===2){if(!C.courses.IDS.includes(s.course)||!obj(p.courses)||!Object.keys(p.courses).every(function(id){var c=p.courses[id];return C.courses.IDS.includes(id)&&obj(c)&&obj(c.stages)&&(!('story' in c)||(obj(c.story)&&obj(c.story['S3-E01'])))&&Object.keys(c.stages).every(function(k){var x=c.stages[k];return C.courses.ALL_STAGE_IDS.includes(k)&&obj(x)&&typeof x.done==='boolean'&&Array.isArray(x.attempts);});}))throw failure('INVALID_DATA');p=JSON.parse(JSON.stringify(p));}else throw failure('INVALID_DATA');
+    p.profileId=session.profileId;await this.saveProgress(session.profileId,p);return p;};
   function LocalStorageAdapter(local,session){Adapter.call(this,local||root.localStorage,session||root.sessionStorage,'local');}LocalStorageAdapter.prototype=Object.create(Adapter.prototype);LocalStorageAdapter.prototype.constructor=LocalStorageAdapter;
   function MemoryAdapter(){Adapter.call(this,new MemoryStore(),new MemoryStore(),'memory');}MemoryAdapter.prototype=Object.create(Adapter.prototype);MemoryAdapter.prototype.constructor=MemoryAdapter;
-  C.storage={LocalStorageAdapter:LocalStorageAdapter,MemoryAdapter:MemoryAdapter,MemoryStore:MemoryStore,blankProgress:blank};
+  C.storage={LocalStorageAdapter:LocalStorageAdapter,MemoryAdapter:MemoryAdapter,MemoryStore:MemoryStore,blankProgress:blank,migrate:migrate,ensureCourse:ensureCourse,ensureStage:ensureStage};
 })(typeof globalThis!=='undefined'?globalThis:this);
