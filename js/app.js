@@ -85,6 +85,7 @@
  async function signedIn(session,created){state.session=session;state.progress=await adapter.loadProgress(session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};if(created){var c=C.courses.find(state.selectedCourse);state.progress.settings.course=c.id;state.progress.settings.age=c.band;state.progress.settings.ruby='off';C.storage.ensureCourse(state.progress,c.id);await save();}state.stage=null;state.current=null;state.notice='';settings();route('#/home');}
  function field(id){var el=document.getElementById(id);return el?el.value:'';}
  function say(text){var el=document.querySelector('[role=status]');if(el)el.textContent=C.kanji.plain(text,C.kanji.ctxFor(state,location.hash));else state.notice=text;}
+ function revealAboveDock(el){if(!el)return;var dock=app.querySelector('.decide-dock'),limit=dock?dock.getBoundingClientRect().top-8:root.innerHeight,r=el.getBoundingClientRect();if(r.bottom>limit)root.scrollBy(0,Math.max(0,Math.min(r.bottom-limit,r.top-8)));}
  async function runMachine(run){try{while(run.step<run.problem.params.trace.length-1){if(state.current!==run||location.hash!=='#/q/16')break;var from=run.step++;C.motion.request(state,'machine-step',{from:from,to:run.step});await render();await C.motion.settled();await new Promise(function(resolve){setTimeout(resolve,400);});}}finally{run.animating=false;if(state.current===run&&location.hash==='#/q/16')render();}}
  async function onAction(el){var action=el.dataset.action,value=el.dataset.value,cur=state.current,p=cur&&cur.problem;
   switch(action){
@@ -132,7 +133,7 @@
    case 'rotate-left':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:-1});cur.turns=((cur.turns||0)+3)%4;render();break;
    case 'rotate-right':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:1});cur.turns=((cur.turns||0)+1)%4;render();break;
    case 'compare-shape':{var rotated=C.poly.rotations(p.sample)[cur.turns||0];C.motion.request(state,'notice');cur.rotateNotice=C.poly.key(rotated)===C.poly.key(p.options[Number(value)])?'重なった。':'まだ重ならないね。回してみよう。';render();break;}
-   case 'spot-flip':cur.flipViews++;C.motion.request(state,'q8-flip');render();break;
+   case 'spot-flip':cur.flipViews++;C.motion.request(state,'q8-flip');await render();revealAboveDock(app.querySelector('.desk-after'));break;
    case 'spot':{var index=Number(value),at=cur.response.indexOf(index);if(at<0)cur.response.push(index);else cur.response.splice(at,1);cur.response.sort(function(a,b){return a-b;});if(at<0)C.motion.request(state,'tap',{sel:'[data-action=spot][data-value="'+index+'"] .cell-after'});render();break;}
    case 'chip':cur.selectedChip=Number(value);render();break;
    case 'seat':{var pos=Number(value);if(cur.selectedChip!==null){var old=cur.response.indexOf(cur.selectedChip),displaced=cur.response[pos];cur.response[pos]=cur.selectedChip;if(old>=0)cur.response[old]=displaced;cur.selectedChip=null;C.motion.request(state,'tap',{sel:'[data-action=seat][data-value="'+pos+'"]'});}else if(cur.response[pos]!==null){cur.response[pos]=null;}render();break;}
@@ -177,7 +178,7 @@
     if(demoState==='retry'){cur.tries=1;cur.notice='もう一度、条件を見てみよう。';}
     if(query.has('preview'))cur.previewTurns=Math.max(0,Math.min(3,Number(query.get('preview'))||0));if(query.has('step'))cur.step=Math.max(0,Math.min(cur.problem.params.trace?cur.problem.params.trace.length-1:0,Number(query.get('step'))||0));
     if(demoState==='hint1')cur.hintsShown=1;if(demoState==='hint3')cur.hintsShown=3;
-    if(demoState==='predicted'||demoState==='running-end'){cur.predicted=true;if(demoState==='running-end')cur.step=cur.problem.params.trace.length-1;}
+    if(demoState==='predicted'||demoState==='running'||demoState==='running-end'){cur.predicted=true;cur.animating=demoState==='running';if(demoState==='running-end')cur.step=cur.problem.params.trace.length-1;}
     if(screen==='story-ask'&&query.get('ask')==='2'&&pick!==null)state.feeling=cur.problem.params.feelings[Number(pick)];
    }
    if(query.has('motionplay')){var key=query.get('motionplay'),data={};if(key==='q1-turn')data={sel:'.shape-sample svg',dir:Number(query.get('dir'))||1};if(key==='machine-step'&&cur)data={from:Math.max(0,cur.step-1),to:cur.step};if(key==='tap')data={pos:Number(query.get('pos'))||0};C.motion.request(state,key,data);}
