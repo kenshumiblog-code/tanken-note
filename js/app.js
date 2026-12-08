@@ -2,7 +2,7 @@
  'use strict';
  var C=root.Chiiku,app=document.getElementById('app'),query=new URLSearchParams(location.search),demo=query.get('demo')==='1';
  var adapter;try{adapter=demo?new C.storage.MemoryAdapter():new C.storage.LocalStorageAdapter();}catch(error){app.textContent=C.kanji.plain('保存場所を開けませんでした。ブラウザの保存設定を確認してください。',{course:'elem_low'});return;}
- var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages'};
+ var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages',motion:[]};
  var lastRenderedHash = null, renderVersion=0, actionPending=false;
  var icons={compass:'✥',star:'★',leaf:'♧',moon:'☾',bird:'♢',mountain:'△'};
  var iconNames={compass:'コンパス',star:'星',leaf:'葉',moon:'月',bird:'鳥',mountain:'山'};
@@ -33,9 +33,9 @@
    var level=demo&&query.has('level')?Number(query.get('level')):C.courses.levelFor(stage,course);
    var fixed=no===28?'S3-E01':!attempts&&parsed.tier==='normal'?item.fixed:null;
    var p=C.registry.generate(no,{seed:seed,level:level,fixed:fixed});
-   state.current={no:no,stageId:stage,course:course,problem:p,seed:p.seed,level:level,tries:0,hintsShown:0,response:no===8?[]:no===13?Array(p.answer.length).fill(null):null,result:null,started:Date.now(),step:0,marked:[],selectedChip:null};return state.current;
+   state.current={no:no,stageId:stage,course:course,problem:p,seed:p.seed,level:level,tries:0,hintsShown:0,response:no===8?[]:no===13?Array(p.answer.length).fill(null):null,result:null,started:Date.now(),step:0,marked:[],selectedChip:null,previewTurns:0,previewCount:0,flipViews:0};return state.current;
  }
- async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=C.storage.ensureStage(state.progress,cur.course,cur.stageId),wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
+ async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=C.storage.ensureStage(state.progress,cur.course,cur.stageId),wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,preview:cur.previewCount||0,flipViews:cur.flipViews||0,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
  function qHeader(p){var course=state.progress.settings.course,all=C.courses.stagesFor(course),index=all.findIndex(function(x){return x.id===state.stage;}),heading=index<0?ruby('ほかの難しさ'):'ステージ '+(index+1)+' / '+all.length;return '<div class="topbar q-header"><div>'+C.courses.find(course).name+'　'+heading+(all.length<=5&&index>=0?'<div class="progress-boxes">'+all.map(function(x,i){return stageData(x.id).done?'■':i===index?'▣':'□';}).join(' ')+'</div>':'')+'</div><img src="assets/img/mio_think.png" alt=""></div><span class="label">'+C.registry.find(p.no).label+'</span> '+(state.stage&&C.courses.parse(state.stage).tier?tier(C.courses.parse(state.stage).tier):'');}
  function screenContext(){return {C:C,state:state,adapter:adapter,esc:esc,ruby:ruby,btn:btn,shell:shell,icons:icons,iconNames:iconNames,top:top,nextItem:nextItem,save:save,currentQuestion:currentQuestion,qHeader:qHeader,questionBody:questionBody,isReady:isReady,labels:labels,demo:demo,query:query,meter:meter,tier:tier,courseCards:courseCards,stageData:stageData,stageLabel:stageLabel};}
  function profilesView(value){return C.screens['profile'](screenContext(),'profilesView',value);}
@@ -75,7 +75,8 @@
    else if(hash==='#/today-end')html=todayEnd();
    else {route('#/home');return;}
    if(version!==renderVersion||hash!==(location.hash||'#/profiles'))return;
-   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);app.innerHTML=C.kanji.page(html,ctx);
+   var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
+   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);
    if(hash==='#/parent'&&state.parentOpen){var people=await adapter.listProfiles(),list=document.getElementById('remembered-list');if(list)list.innerHTML=C.kanji.page(people.filter(function(p){return p.remembered;}).map(function(p){return '<div class="row">'+C.kanji.user(p.name)+btn('覚えるのをやめる','forget','small','data-value="'+esc(p.id)+'"')+'</div>';}).join(''),ctx);}
    if(demo&&query.get('anchor')){var go=function(){var anchor=document.getElementById(query.get('anchor'));if(!anchor)return;if(anchor.scrollIntoView)anchor.scrollIntoView({block:'start',behavior:'auto'});else{var offset=parseFloat(getComputedStyle(anchor).scrollMarginTop)||0;window.scrollTo(0,Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-offset));}};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(go);});}
    else if(hash !== lastRenderedHash)window.scrollTo(0,0);
@@ -84,6 +85,7 @@
  async function signedIn(session,created){state.session=session;state.progress=await adapter.loadProgress(session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};if(created){var c=C.courses.find(state.selectedCourse);state.progress.settings.course=c.id;state.progress.settings.age=c.band;state.progress.settings.ruby='off';C.storage.ensureCourse(state.progress,c.id);await save();}state.stage=null;state.current=null;state.notice='';settings();route('#/home');}
  function field(id){var el=document.getElementById(id);return el?el.value:'';}
  function say(text){var el=document.querySelector('[role=status]');if(el)el.textContent=C.kanji.plain(text,C.kanji.ctxFor(state,location.hash));else state.notice=text;}
+ async function runMachine(run){try{while(run.step<run.problem.params.trace.length-1){if(state.current!==run||location.hash!=='#/q/16')break;var from=run.step++;C.motion.request(state,'machine-step',{from:from,to:run.step});await render();await C.motion.settled();await new Promise(function(resolve){setTimeout(resolve,400);});}}finally{run.animating=false;if(state.current===run&&location.hash==='#/q/16')render();}}
  async function onAction(el){var action=el.dataset.action,value=el.dataset.value,cur=state.current,p=cur&&cur.problem;
   switch(action){
    case 'profiles':state.notice='';route('#/profiles');break;
@@ -123,22 +125,24 @@
    case 'extend':state.progress.daily.extraMin+=5;await save();route('#/home');break;
    case 'today-end':route('#/today-end');break;
    case 'export':{var json=await adapter.exportData(state.session.profileId),blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='chiiku-kiroku.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);break;}
-   case 'hint':cur.hintsShown=Math.min(3,cur.hintsShown+1);render();break;
+   case 'hint':C.motion.request(state,'hint');cur.hintsShown=Math.min(3,cur.hintsShown+1);render();break;
    case 'pick':cur.response=cur.response===Number(value)?null:Number(value);render();break;
-   case 'replay':render();break;
-   case 'rotate-left':cur.turns=((cur.turns||0)+3)%4;render();break;
-   case 'rotate-right':cur.turns=((cur.turns||0)+1)%4;render();break;
-   case 'compare-shape':{var rotated=C.poly.rotations(p.sample)[cur.turns||0];cur.rotateNotice=C.poly.key(rotated)===C.poly.key(p.options[Number(value)])?'重なった。':'まだ重ならないね。回してみよう。';render();break;}
-   case 'spot':{var index=Number(value),at=cur.response.indexOf(index);if(at<0)cur.response.push(index);else cur.response.splice(at,1);cur.response.sort(function(a,b){return a-b;});render();break;}
+   case 'motion-replay':C.motion.request(state,value);render();break;
+   case 'preview-left':case 'preview-right':{var dir=action==='preview-right'?1:-1;cur.previewTurns=(cur.previewTurns+dir+4)%4;cur.previewCount++;C.motion.request(state,'q1-turn',{sel:'.shape-sample svg',dir:dir});render();break;}
+   case 'rotate-left':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:-1});cur.turns=((cur.turns||0)+3)%4;render();break;
+   case 'rotate-right':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:1});cur.turns=((cur.turns||0)+1)%4;render();break;
+   case 'compare-shape':{var rotated=C.poly.rotations(p.sample)[cur.turns||0];C.motion.request(state,'notice');cur.rotateNotice=C.poly.key(rotated)===C.poly.key(p.options[Number(value)])?'重なった。':'まだ重ならないね。回してみよう。';render();break;}
+   case 'spot-flip':cur.flipViews++;C.motion.request(state,'q8-flip');render();break;
+   case 'spot':{var index=Number(value),at=cur.response.indexOf(index);if(at<0)cur.response.push(index);else cur.response.splice(at,1);cur.response.sort(function(a,b){return a-b;});if(at<0)C.motion.request(state,'tap',{sel:'[data-action=spot][data-value="'+index+'"] .cell-after'});render();break;}
    case 'chip':cur.selectedChip=Number(value);render();break;
-   case 'seat':{var pos=Number(value);if(cur.selectedChip!==null){var old=cur.response.indexOf(cur.selectedChip),displaced=cur.response[pos];cur.response[pos]=cur.selectedChip;if(old>=0)cur.response[old]=displaced;cur.selectedChip=null;}else if(cur.response[pos]!==null){cur.response[pos]=null;}render();break;}
+   case 'seat':{var pos=Number(value);if(cur.selectedChip!==null){var old=cur.response.indexOf(cur.selectedChip),displaced=cur.response[pos];cur.response[pos]=cur.selectedChip;if(old>=0)cur.response[old]=displaced;cur.selectedChip=null;C.motion.request(state,'tap',{sel:'[data-action=seat][data-value="'+pos+'"]'});}else if(cur.response[pos]!==null){cur.response[pos]=null;}render();break;}
    case 'seat-reset':cur.response=Array(p.answer.length).fill(null);cur.selectedChip=null;render();break;
    case 'clue':{var ci=Number(value),ix=cur.marked.indexOf(ci);if(ix<0)cur.marked.push(ci);else cur.marked.splice(ix,1);render();break;}
-   case 'submit':if(!isReady(cur))break;if(cur.no===16){cur.predicted=true;render();break;}var check=C.registry.check(p,cur.response);if(check.correct)await complete('correct');else if(cur.tries++===0){var ex=C.explain.build(p,state.progress.settings.age,cur.response);cur.notice=p.no===1?(ex.retry[cur.response]&&ex.retry[cur.response].text||'もう一度見てみよう。'):(ex.retry[check.kind]||'もう一度見てみよう。');if(cur.no===1||cur.no===28)cur.response=null;if(cur.no===13&&check.detail>=0)cur.violation=check.detail;render();}else await complete('wrong');break;
+   case 'submit':if(!isReady(cur))break;if(cur.no===16){cur.predicted=true;render();break;}var check=C.registry.check(p,cur.response);if(check.correct)await complete('correct');else if(cur.tries++===0){var ex=C.explain.build(p,state.progress.settings.age,cur.response);cur.notice=p.no===1?(ex.retry[cur.response]&&ex.retry[cur.response].text||'もう一度見てみよう。'):(ex.retry[check.kind]||'もう一度見てみよう。');if(cur.no===1||cur.no===28)cur.response=null;if(cur.no===13&&check.detail>=0)cur.violation=check.detail;C.motion.request(state,'notice');render();}else await complete('wrong');break;
    case 'dontknow':await complete('dontknow');break;
    case 'machine-skip':cur.response=null;cur.predicted=true;cur.skipped=true;render();break;
-   case 'machine-step':cur.step=Math.min(cur.step+1,p.params.trace.length-1);render();break;
-   case 'machine-run':{var running=cur;if(running.animating)break;running.animating=true;function advance(){if(state.current!==running||!location.hash.match(/^#\/q\/16$/)){running.animating=false;return;}running.step=Math.min(running.step+1,running.problem.params.trace.length-1);render();if(running.step<running.problem.params.trace.length-1)setTimeout(advance,800);else running.animating=false;}setTimeout(advance,400);break;}
+   case 'machine-step':{var from=cur.step;cur.step=Math.min(cur.step+1,p.params.trace.length-1);if(cur.step!==from)C.motion.request(state,'machine-step',{from:from,to:cur.step});render();break;}
+   case 'machine-run':if(!cur.animating){cur.animating=true;runMachine(cur);}break;
    case 'machine-result':await complete(cur.skipped?'skipped':cur.response===p.answer?'correct':'wrong');break;
    case 'again':{var again=cur.no;state.current=null;route('#/q/'+again);break;}
    case 'next':if(cur.no===28){route('#/story/ask/2');break;}if(limitReached()){route('#/today-end');break;}var next=C.courses.nextAfter(state.progress,cur.course,cur.stageId);state.current=null;if(!next)route('#/stages');else openStage(next);break;
@@ -147,11 +151,11 @@
  app.addEventListener('click',function(event){var el=event.target.closest('[data-action]');if(!el||el.disabled||actionPending)return;actionPending=true;Promise.resolve().then(function(){return onAction(el);}).catch(function(error){console.error(error);say('操作を続けられませんでした。');}).finally(function(){actionPending=false;});});
  app.addEventListener('change',function(event){if(event.target.id!=='import-file'||!event.target.files.length)return;event.target.files[0].text().then(function(json){return adapter.importData(json);}).then(function(progress){state.progress=progress;settings();alert(C.kanji.plain('記録を読み込みました。',C.kanji.ctxFor(state,location.hash)));render();}).catch(function(){alert(C.kanji.plain('記録を読み込めませんでした。',C.kanji.ctxFor(state,location.hash)));});});
  C.drag.install(app,{
-   turn:function(turns){if(!state.current)return;state.current.turns=((state.current.turns||0)+turns+8)%4;render();},
+   turn:function(turns){if(!state.current)return;state.current.turns=((state.current.turns||0)+turns+8)%4;C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:turns});render();},
    compare:function(card){onAction(card);},
    seat:function(person,seat){if(!state.current)return;state.current.selectedChip=person;onAction(seat);}
  });
- root.addEventListener('hashchange',render);
+ root.addEventListener('hashchange',function(){if((location.hash||'#/profiles')!==lastRenderedHash)render();});
  async function start(){
   if(demo){
    var sora=await adapter.createProfile({name:'そら',passphrase:'そらのことば',icon:'star'});
@@ -171,10 +175,12 @@
     if(pick!==null){if(no===13)cur.response=pick.split('').map(Number);else if(no===8)cur.response=pick.split(',').filter(Boolean).map(Number);else cur.response=Number(pick);}
     if(screen==='result'||screen==='story-result'){cur.result=demoState||'correct';if(pick===null)cur.response=cur.result==='correct'?cur.problem.answer:(cur.problem.distractors[0]||{}).value;}
     if(demoState==='retry'){cur.tries=1;cur.notice='もう一度、条件を見てみよう。';}
+    if(query.has('preview'))cur.previewTurns=Math.max(0,Math.min(3,Number(query.get('preview'))||0));if(query.has('step'))cur.step=Math.max(0,Math.min(cur.problem.params.trace?cur.problem.params.trace.length-1:0,Number(query.get('step'))||0));
     if(demoState==='hint1')cur.hintsShown=1;if(demoState==='hint3')cur.hintsShown=3;
     if(demoState==='predicted'||demoState==='running-end'){cur.predicted=true;if(demoState==='running-end')cur.step=cur.problem.params.trace.length-1;}
     if(screen==='story-ask'&&query.get('ask')==='2'&&pick!==null)state.feeling=cur.problem.params.feelings[Number(pick)];
    }
+   if(query.has('motionplay')){var key=query.get('motionplay'),data={};if(key==='q1-turn')data={sel:'.shape-sample svg',dir:Number(query.get('dir'))||1};if(key==='machine-step'&&cur)data={from:Math.max(0,cur.step-1),to:cur.step};if(key==='tap')data={pos:Number(query.get('pos'))||0};C.motion.request(state,key,data);}
    state.parentOpen=screen==='parent';state.returnTo='#/home';location.hash=routes[screen]||'#/home';await render();
   }else{state.session=await adapter.getSession();if(state.session){state.progress=await adapter.loadProgress(state.session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};settings();}if(!location.hash)location.hash=state.session?'#/home':'#/profiles';await render();}
   document.addEventListener('visibilitychange',function(){if(document.hidden&&!demo)save().catch(function(){});});

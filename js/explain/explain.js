@@ -230,7 +230,8 @@
 
   /* ---------- 回転アニメ（1回だけ。低刺激・動きを減らす設定では動かさない） ---------- */
   function motionOK(doc) {
-    var calm = doc.documentElement.getAttribute('data-calm') === 'on';
+    if (root.Chiiku.motion) return root.Chiiku.motion.enabled();
+    var calm = doc.documentElement.dataset.calm === 'on';
     var reduce = false;
     try { reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
     return !calm && !reduce;
