@@ -11,10 +11,10 @@
  function btn(text,action,cls,extra){return '<button type="button" class="btn '+(cls||'')+'" data-action="'+action+'" '+(extra||'')+'>'+ruby(text)+'</button>';}
  function route(hash){if(location.hash===hash)render();else location.hash=hash;}
  function shell(body,bar){return '<section class="screen">'+body+'</section>'+(bar?'<nav class="bottombar">'+bar+'</nav>':'')+(demo?'<span class="demo-tag">デモ</span>':'');}
- function top(){return '<div class="topbar"><span class="brand">親子で考えるあそび（仮）</span>'+btn('見え方','view','small')+'</div>';}
+ function top(){return '<div class="topbar"><span class="brand">親子で考えるあそび（仮）</span>'+btn('見え方と音','view','small')+'</div>';}
  function goRest(){state.returnTo=location.hash||'#/home';route('#/rest');}
  function save(){if(!state.session||!state.progress)return Promise.resolve();return adapter.saveProgress(state.session.profileId,state.progress).then(function(){var old=document.getElementById('storage-warning');if(old)old.remove();}).catch(function(error){if(!document.getElementById('storage-warning')){var warning=document.createElement('div');warning.id='storage-warning';warning.className='storage-warning';warning.setAttribute('role','alert');warning.textContent=C.kanji.plain('保存できませんでした。空き容量やブラウザの保存設定を確認してください。',C.kanji.ctxFor(state,location.hash));document.body.appendChild(warning);}throw error;});}
- function settings(){if(!state.progress)return;var s=state.progress.settings;['calm','text','age'].forEach(function(k){document.documentElement.dataset[k]=s[k];});document.documentElement.dataset.ruby=(s.course!=='adult'||s.ruby==='on')?'on':'off';}
+ function settings(){if(!state.progress)return;var s=state.progress.settings;['calm','text','age'].forEach(function(k){document.documentElement.dataset[k]=s[k];});document.documentElement.dataset.ruby=(s.course!=='adult'||s.ruby==='on')?'on':'off';if(C.sound)C.sound.setPrefs({sfx:s.sfx,bgm:s.bgm,calm:s.calm});}
  function nextItem(){var id=C.courses.firstOpen(state.progress,state.progress.settings.course);return id?C.courses.stagesFor(state.progress.settings.course).find(function(x){return x.id===id;}):null;}
  function openStage(id){var p=C.courses.parse(id);state.stage=id;state.current=null;route(p.no===28?'#/story/1':'#/q/'+p.no);}
  function stageData(id,course){var c=state.progress.courses[course||state.progress.settings.course];return c&&c.stages[id]||{done:false,attempts:[]};}
@@ -35,7 +35,7 @@
    var p=C.registry.generate(no,{seed:seed,level:level,fixed:fixed});
    state.current={no:no,stageId:stage,course:course,problem:p,seed:p.seed,level:level,tries:0,hintsShown:0,response:no===8?[]:no===13?Array(p.answer.length).fill(null):null,result:null,started:Date.now(),step:0,marked:[],selectedChip:null,previewTurns:0,previewCount:0,flipViews:0};return state.current;
  }
- async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=C.storage.ensureStage(state.progress,cur.course,cur.stageId),wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,preview:cur.previewCount||0,flipViews:cur.flipViews||0,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
+ async function complete(result){var cur=state.current;if(!cur||cur.result||cur.completing)return;cur.completing=true;var p=cur.problem;var item=C.storage.ensureStage(state.progress,cur.course,cur.stageId),wasDone=item.done;item.done=true;item.attempts.push({id:'a_'+Date.now()+'_'+item.attempts.length,at:new Date().toISOString(),level:cur.level,seed:cur.seed,result:result,firstTry:cur.tries===0&&result==='correct',hints:cur.hintsShown,preview:cur.previewCount||0,flipViews:cur.flipViews||0,response:cur.response,kind:result==='dontknow'?'dontknow':result==='skipped'?'skipped':C.registry.check(p,cur.response).kind,ms:Date.now()-cur.started});state.progress.updatedAt=new Date().toISOString();try{await save();}catch(error){item.attempts.pop();item.done=wasDone;cur.completing=false;throw error;}cur.result=result;cur.firstClear=!wasDone&&result==='correct';cur.completing=false;route(cur.no===28?'#/story/ask/1/result':'#/q/'+cur.no+'/result');}
  function qHeader(p){var course=state.progress.settings.course,all=C.courses.stagesFor(course),index=all.findIndex(function(x){return x.id===state.stage;}),heading=index<0?ruby('ほかの難しさ'):'ステージ '+(index+1)+' / '+all.length;return '<div class="topbar q-header"><div>'+C.courses.find(course).name+'　'+heading+(all.length<=5&&index>=0?'<div class="progress-boxes">'+all.map(function(x,i){return stageData(x.id).done?'■':i===index?'▣':'□';}).join(' ')+'</div>':'')+'</div><img src="assets/img/mio_think.png" alt=""></div><span class="label">'+C.registry.find(p.no).label+'</span> '+(state.stage&&C.courses.parse(state.stage).tier?tier(C.courses.parse(state.stage).tier):'');}
  function screenContext(){return {C:C,state:state,adapter:adapter,esc:esc,ruby:ruby,btn:btn,shell:shell,icons:icons,iconNames:iconNames,top:top,nextItem:nextItem,save:save,currentQuestion:currentQuestion,qHeader:qHeader,questionBody:questionBody,isReady:isReady,labels:labels,demo:demo,query:query,meter:meter,tier:tier,courseCards:courseCards,stageData:stageData,stageLabel:stageLabel};}
  function profilesView(value){return C.screens['profile'](screenContext(),'profilesView',value);}
@@ -75,7 +75,7 @@
    else if(hash==='#/today-end')html=todayEnd();
    else {route('#/home');return;}
    if(version!==renderVersion||hash!==(location.hash||'#/profiles'))return;
-   var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
+   var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(entered&&C.sound)C.sound.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
    var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);
    if(hash==='#/parent'&&state.parentOpen){var people=await adapter.listProfiles(),list=document.getElementById('remembered-list');if(list)list.innerHTML=C.kanji.page(people.filter(function(p){return p.remembered;}).map(function(p){return '<div class="row">'+C.kanji.user(p.name)+btn('覚えるのをやめる','forget','small','data-value="'+esc(p.id)+'"')+'</div>';}).join(''),ctx);}
    if(demo&&query.get('anchor')){var go=function(){var anchor=document.getElementById(query.get('anchor'));if(!anchor)return;if(anchor.scrollIntoView)anchor.scrollIntoView({block:'start',behavior:'auto'});else{var offset=parseFloat(getComputedStyle(anchor).scrollMarginTop)||0;window.scrollTo(0,Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-offset));}};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(go);});}
@@ -86,7 +86,8 @@
  function field(id){var el=document.getElementById(id);return el?el.value:'';}
  function say(text){var el=document.querySelector('[role=status]');if(el)el.textContent=C.kanji.plain(text,C.kanji.ctxFor(state,location.hash));else state.notice=text;}
  function revealAboveDock(el){if(!el)return;var dock=app.querySelector('.decide-dock'),limit=dock?dock.getBoundingClientRect().top-8:root.innerHeight,r=el.getBoundingClientRect();if(r.bottom>limit)root.scrollBy(0,Math.max(0,Math.min(r.bottom-limit,r.top-8)));}
- async function runMachine(run){try{while(run.step<run.problem.params.trace.length-1){if(state.current!==run||location.hash!=='#/q/16')break;var from=run.step++;C.motion.request(state,'machine-step',{from:from,to:run.step});await render();await C.motion.settled();await new Promise(function(resolve){setTimeout(resolve,400);});}}finally{run.animating=false;if(state.current===run&&location.hash==='#/q/16')render();}}
+ function sound(key,opts){if(C.sound)C.sound.play(key,opts);}function machineSound(cur,from,to){var trace=cur.problem.params.trace;sound(trace[to].lane!==trace[from].lane?'roll':'step',{rate:Math.pow(2,[0,2,4,7,9][to%5]/12)});}
+ async function runMachine(run){try{while(run.step<run.problem.params.trace.length-1){if(state.current!==run||location.hash!=='#/q/16')break;var from=run.step++;machineSound(run,from,run.step);C.motion.request(state,'machine-step',{from:from,to:run.step});await render();await C.motion.settled();await new Promise(function(resolve){setTimeout(resolve,400);});}}finally{run.animating=false;if(state.current===run&&location.hash==='#/q/16')render();}}
  async function onAction(el){var action=el.dataset.action,value=el.dataset.value,cur=state.current,p=cur&&cur.problem;
   switch(action){
    case 'profiles':state.notice='';route('#/profiles');break;
@@ -108,10 +109,10 @@
    case 'progress-course':C.courses.find(value);state.progressCourse=value;render();break;
    case 'open-q':openStage(C.courses.defaultStage(state.progress.settings.course,Number(value)));break;
    case 'story':openStage('story.s3e01');break;
-   case 'story-page':route('#/story/'+value);break;
-   case 'story-ask':route('#/story/ask/'+value);break;
+   case 'story-page':sound('page');route('#/story/'+value);break;
+   case 'story-ask':sound('page');route('#/story/ask/'+value);break;
    case 'story-end':route('#/story/end');break;
-   case 'feeling':state.feeling=C.story.generate({seed:28,level:5}).params.feelings[Number(value)];render();break;
+   case 'feeling':sound('tap');state.feeling=C.story.generate({seed:28,level:5}).params.feelings[Number(value)];render();break;
    case 'progress':route('#/progress');break;
    case 'rest':goRest();break;
    case 'resume':route(state.returnTo||'#/home');break;
@@ -120,31 +121,31 @@
    case 'setting':state.progress.settings[el.dataset.key]=value;settings();await save();render();break;
    case 'parent':state.notice='';state.parentOpen=demo&&query.get('screen')==='parent';route('#/parent');break;
    case 'parent-check':if(Number(field('parent-answer'))===112){state.parentOpen=true;state.notice='';render();}else say('もう一度どうぞ。');break;
-   case 'signout':await adapter.signOut();state.session=null;state.progress=null;state.current=null;state.parentOpen=false;route('#/profiles');break;
+   case 'signout':if(C.sound){C.sound.stopAll();C.sound.setPrefs({sfx:'off',bgm:'off'});}await adapter.signOut();state.session=null;state.progress=null;state.current=null;state.parentOpen=false;route('#/profiles');break;
    case 'forget':await adapter.setRemember(value,false);render();break;
    case 'limit':state.progress.settings.dailyLimitMin=Number(value);await save();render();break;
    case 'extend':state.progress.daily.extraMin+=5;await save();route('#/home');break;
    case 'today-end':route('#/today-end');break;
    case 'export':{var json=await adapter.exportData(state.session.profileId),blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='chiiku-kiroku.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);break;}
-   case 'hint':C.motion.request(state,'hint');cur.hintsShown=Math.min(3,cur.hintsShown+1);render();break;
-   case 'pick':cur.response=cur.response===Number(value)?null:Number(value);render();break;
+   case 'hint':sound('hint');C.motion.request(state,'hint');cur.hintsShown=Math.min(3,cur.hintsShown+1);render();break;
+   case 'pick':sound('tap');cur.response=cur.response===Number(value)?null:Number(value);render();break;
    case 'motion-replay':C.motion.request(state,value);render();break;
-   case 'preview-left':case 'preview-right':{var dir=action==='preview-right'?1:-1;cur.previewTurns=(cur.previewTurns+dir+4)%4;cur.previewCount++;C.motion.request(state,'q1-turn',{sel:'.shape-sample svg',dir:dir});render();break;}
-   case 'rotate-left':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:-1});cur.turns=((cur.turns||0)+3)%4;render();break;
-   case 'rotate-right':C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:1});cur.turns=((cur.turns||0)+1)%4;render();break;
+   case 'preview-left':case 'preview-right':{var dir=action==='preview-right'?1:-1;sound(dir>0?'rotate_r':'rotate_l');cur.previewTurns=(cur.previewTurns+dir+4)%4;cur.previewCount++;C.motion.request(state,'q1-turn',{sel:'.shape-sample svg',dir:dir});render();break;}
+   case 'rotate-left':sound('rotate_l');C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:-1});cur.turns=((cur.turns||0)+3)%4;render();break;
+   case 'rotate-right':sound('rotate_r');C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:1});cur.turns=((cur.turns||0)+1)%4;render();break;
    case 'compare-shape':{var rotated=C.poly.rotations(p.sample)[cur.turns||0];C.motion.request(state,'notice');cur.rotateNotice=C.poly.key(rotated)===C.poly.key(p.options[Number(value)])?'重なった。':'まだ重ならないね。回してみよう。';render();break;}
-   case 'spot-flip':cur.flipViews++;C.motion.request(state,'q8-flip');await render();revealAboveDock(app.querySelector('.desk-after'));break;
-   case 'spot':{var index=Number(value),at=cur.response.indexOf(index);if(at<0)cur.response.push(index);else cur.response.splice(at,1);cur.response.sort(function(a,b){return a-b;});if(at<0)C.motion.request(state,'tap',{sel:'[data-action=spot][data-value="'+index+'"] .cell-after'});render();break;}
-   case 'chip':cur.selectedChip=Number(value);render();break;
-   case 'seat':{var pos=Number(value);if(cur.selectedChip!==null){var old=cur.response.indexOf(cur.selectedChip),displaced=cur.response[pos];cur.response[pos]=cur.selectedChip;if(old>=0)cur.response[old]=displaced;cur.selectedChip=null;C.motion.request(state,'tap',{sel:'[data-action=seat][data-value="'+pos+'"]'});}else if(cur.response[pos]!==null){cur.response[pos]=null;}render();break;}
+   case 'spot-flip':sound('flip');cur.flipViews++;C.motion.request(state,'q8-flip');await render();revealAboveDock(app.querySelector('.desk-after'));break;
+   case 'spot':{var index=Number(value),at=cur.response.indexOf(index);if(at<0){sound('tap');cur.response.push(index);}else cur.response.splice(at,1);cur.response.sort(function(a,b){return a-b;});if(at<0)C.motion.request(state,'tap',{sel:'[data-action=spot][data-value="'+index+'"] .cell-after'});render();break;}
+   case 'chip':sound('tap');cur.selectedChip=Number(value);render();break;
+   case 'seat':{var pos=Number(value);if(cur.selectedChip!==null){sound('sit');var old=cur.response.indexOf(cur.selectedChip),displaced=cur.response[pos];cur.response[pos]=cur.selectedChip;if(old>=0)cur.response[old]=displaced;cur.selectedChip=null;C.motion.request(state,'tap',{sel:'[data-action=seat][data-value="'+pos+'"]'});}else if(cur.response[pos]!==null){cur.response[pos]=null;}render();break;}
    case 'seat-reset':cur.response=Array(p.answer.length).fill(null);cur.selectedChip=null;render();break;
-   case 'clue':{var ci=Number(value),ix=cur.marked.indexOf(ci);if(ix<0)cur.marked.push(ci);else cur.marked.splice(ix,1);render();break;}
-   case 'submit':if(!isReady(cur))break;if(cur.no===16){cur.predicted=true;render();break;}var check=C.registry.check(p,cur.response);if(check.correct)await complete('correct');else if(cur.tries++===0){var ex=C.explain.build(p,state.progress.settings.age,cur.response);cur.notice=p.no===1?(ex.retry[cur.response]&&ex.retry[cur.response].text||'もう一度見てみよう。'):(ex.retry[check.kind]||'もう一度見てみよう。');if(cur.no===1||cur.no===28)cur.response=null;if(cur.no===13&&check.detail>=0)cur.violation=check.detail;C.motion.request(state,'notice');render();}else await complete('wrong');break;
+   case 'clue':{sound('tap');var ci=Number(value),ix=cur.marked.indexOf(ci);if(ix<0)cur.marked.push(ci);else cur.marked.splice(ix,1);render();break;}
+   case 'submit':if(!isReady(cur))break;if(cur.no===16){cur.predicted=true;render();break;}var check=C.registry.check(p,cur.response);if(!check.correct)sound('wrong');if(check.correct)await complete('correct');else if(cur.tries++===0){var ex=C.explain.build(p,state.progress.settings.age,cur.response);cur.notice=p.no===1?(ex.retry[cur.response]&&ex.retry[cur.response].text||'もう一度見てみよう。'):(ex.retry[check.kind]||'もう一度見てみよう。');if(cur.no===1||cur.no===28)cur.response=null;if(cur.no===13&&check.detail>=0)cur.violation=check.detail;C.motion.request(state,'notice');render();}else await complete('wrong');break;
    case 'dontknow':await complete('dontknow');break;
    case 'machine-skip':cur.response=null;cur.predicted=true;cur.skipped=true;render();break;
-   case 'machine-step':{var from=cur.step;cur.step=Math.min(cur.step+1,p.params.trace.length-1);if(cur.step!==from)C.motion.request(state,'machine-step',{from:from,to:cur.step});render();break;}
+   case 'machine-step':{var from=cur.step;cur.step=Math.min(cur.step+1,p.params.trace.length-1);if(cur.step!==from){machineSound(cur,from,cur.step);C.motion.request(state,'machine-step',{from:from,to:cur.step});}render();break;}
    case 'machine-run':if(!cur.animating){cur.animating=true;runMachine(cur);}break;
-   case 'machine-result':await complete(cur.skipped?'skipped':cur.response===p.answer?'correct':'wrong');break;
+   case 'machine-result':if(!cur.skipped&&cur.response!==p.answer)sound('wrong');await complete(cur.skipped?'skipped':cur.response===p.answer?'correct':'wrong');break;
    case 'again':{var again=cur.no;state.current=null;route('#/q/'+again);break;}
    case 'next':if(cur.no===28){route('#/story/ask/2');break;}if(limitReached()){route('#/today-end');break;}var next=C.courses.nextAfter(state.progress,cur.course,cur.stageId);state.current=null;if(!next)route('#/stages');else openStage(next);break;
   }
@@ -152,7 +153,7 @@
  app.addEventListener('click',function(event){var el=event.target.closest('[data-action]');if(!el||el.disabled||actionPending)return;actionPending=true;Promise.resolve().then(function(){return onAction(el);}).catch(function(error){console.error(error);say('操作を続けられませんでした。');}).finally(function(){actionPending=false;});});
  app.addEventListener('change',function(event){if(event.target.id!=='import-file'||!event.target.files.length)return;event.target.files[0].text().then(function(json){return adapter.importData(json);}).then(function(progress){state.progress=progress;settings();alert(C.kanji.plain('記録を読み込みました。',C.kanji.ctxFor(state,location.hash)));render();}).catch(function(){alert(C.kanji.plain('記録を読み込めませんでした。',C.kanji.ctxFor(state,location.hash)));});});
  C.drag.install(app,{
-   turn:function(turns){if(!state.current)return;state.current.turns=((state.current.turns||0)+turns+8)%4;C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:turns});render();},
+   turn:function(turns){if(!state.current)return;sound(turns>0?'rotate_r':'rotate_l');state.current.turns=((state.current.turns||0)+turns+8)%4;C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:turns});render();},
    compare:function(card){onAction(card);},
    seat:function(person,seat){if(!state.current)return;state.current.selectedChip=person;onAction(seat);}
  });
@@ -167,7 +168,7 @@
    (query.get('done')||query.get('cleared')||'').split(',').filter(Boolean).forEach(function(id){try{if(/^\d+$/.test(id))id=C.courses.defaultStage(course,Number(id));C.storage.ensureStage(state.progress,course,id).done=true;}catch(e){}});
    (query.get('best')||'').split(',').filter(Boolean).forEach(function(id){try{C.storage.ensureStage(state.progress,course,id).attempts.push({result:'correct',hints:0});}catch(e){}});
    state.progress.daily={date:dateKey(),seconds:(Number(query.get('used'))||0)*60,extraMin:0};
-   ['calm','ruby','text','age'].forEach(function(k){if(query.has(k))state.progress.settings[k]=query.get(k);});if(state.progress.settings.ruby==='some')state.progress.settings.ruby='off';if(state.progress.settings.ruby==='all')state.progress.settings.ruby='on';settings();
+   ['sfx','bgm'].forEach(function(k){state.progress.settings[k]=query.get(k)==='on'?'on':'off';});['calm','ruby','text','age'].forEach(function(k){if(query.has(k))state.progress.settings[k]=query.get(k);});if(state.progress.settings.ruby==='some')state.progress.settings.ruby='off';if(state.progress.settings.ruby==='all')state.progress.settings.ruby='on';settings();
    state.showAllTiers=query.get('state')==='others';state.pickedCourse=C.courses.IDS.includes(query.get('pickcourse'))?query.get('pickcourse'):course;state.selectedCourse=state.pickedCourse;state.progressCourse=C.courses.IDS.includes(query.get('progresscourse'))?query.get('progresscourse'):null;if(state.progressCourse)C.storage.ensureCourse(state.progress,state.progressCourse);
    var screen=query.get('screen')||'home',no=Number(query.get('q')||1),cur;
    if(query.has('stage')){try{state.stage=query.get('stage');no=C.courses.parse(state.stage).no;}catch(e){state.stage=null;}};

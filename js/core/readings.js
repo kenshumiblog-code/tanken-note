@@ -1,6 +1,9 @@
 (function(root){'use strict';root.Chiiku.readings={
   "version": 1,
   "words": [
+    ["音楽", "おんがく"],
+    ["音", "おと"],
+    ["小", "ちい", {"next":"[さ]"}],
     [
       "玉",
       "だま",
