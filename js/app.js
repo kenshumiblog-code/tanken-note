@@ -2,7 +2,8 @@
  'use strict';
  var C=root.Chiiku,app=document.getElementById('app'),query=new URLSearchParams(location.search),demo=query.get('demo')==='1';
  var adapter;try{adapter=demo?new C.storage.MemoryAdapter():new C.storage.LocalStorageAdapter();}catch(error){app.textContent=C.kanji.plain('保存場所を開けませんでした。ブラウザの保存設定を確認してください。',{course:'elem_low'});return;}
- var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages',motion:[]};
+ var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages',motion:[],titleView:null,titleBooted:false,titleConfirm:false};
+ var TITLE=/^#\/title(\/start|\/settings)?$/;
  var lastRenderedHash = null, renderVersion=0, actionPending=false;
  var icons={compass:'✥',star:'★',leaf:'♧',moon:'☾',bird:'♢',mountain:'△'};
  var iconNames={compass:'コンパス',star:'星',leaf:'葉',moon:'月',bird:'鳥',mountain:'山'};
@@ -54,10 +55,12 @@
  function view(value){return C.screens['view'](screenContext(),'view',value);}
  function parent(value){return C.screens['parent'](screenContext(),'parent',value);}
  function todayEnd(value){return C.screens['today-end'](screenContext(),'todayEnd',value);}
+ function title(value){return C.screens['title'](screenContext(),value);}
  async function render(){
-   var version=++renderVersion,hash=location.hash||'#/profiles',html;
-   if(!state.session&&hash!=='#/profiles'&&hash!=='#/profiles/new'&&hash!=='#/parent'){route('#/profiles');return;}
-   if(hash==='#/profiles')html=await profilesView();
+   var version=++renderVersion,hash=location.hash||'#/title',html;
+   if(!state.session&&hash!=='#/profiles'&&hash!=='#/profiles/new'&&hash!=='#/parent'&&!TITLE.test(hash)){route('#/profiles');return;}
+   if(TITLE.test(hash))html=await title(hash.split('/')[2]||'menu');
+   else if(hash==='#/profiles')html=await profilesView();
    else if(hash==='#/profiles/new')html=newProfile();
    else if(hash==='#/parent'&&!state.session)html=shell('<h1>おうちの人</h1><p>記録を見るには、まず名前を選んでください。</p>'+btn('もどる','profiles','block'));
    else if(hash==='#/home'){if(limitReached()&&!demo){route('#/today-end');return;}html=home();}
@@ -74,9 +77,10 @@
    else if(hash==='#/parent')html=parent();
    else if(hash==='#/today-end')html=todayEnd();
    else {route('#/home');return;}
-   if(version!==renderVersion||hash!==(location.hash||'#/profiles'))return;
+   if(version!==renderVersion||hash!==(location.hash||'#/title'))return;
+   if(!TITLE.test(hash)){state.titleView=null;state.titleConfirm=false;}
    var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(entered&&C.sound)C.sound.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
-   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);
+   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);document.documentElement.dataset.screen=TITLE.test(hash)?'title':'';app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);if(C.title){if(TITLE.test(hash))C.title.mount(app,state);else C.title.stop();}
    if(hash==='#/parent'&&state.parentOpen){var people=await adapter.listProfiles(),list=document.getElementById('remembered-list');if(list)list.innerHTML=C.kanji.page(people.filter(function(p){return p.remembered;}).map(function(p){return '<div class="row">'+C.kanji.user(p.name)+btn('覚えるのをやめる','forget','small','data-value="'+esc(p.id)+'"')+'</div>';}).join(''),ctx);}
    if(demo&&query.get('anchor')){var go=function(){var anchor=document.getElementById(query.get('anchor'));if(!anchor)return;if(anchor.scrollIntoView)anchor.scrollIntoView({block:'start',behavior:'auto'});else{var offset=parseFloat(getComputedStyle(anchor).scrollMarginTop)||0;window.scrollTo(0,Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-offset));}};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(go);});}
    else if(hash !== lastRenderedHash)window.scrollTo(0,0);
@@ -118,7 +122,13 @@
    case 'resume':route(state.returnTo||'#/home');break;
    case 'view':state.viewReturn=location.hash;route('#/view');break;
    case 'view-back':route(state.viewReturn||'#/home');break;
-   case 'setting':state.progress.settings[el.dataset.key]=value;settings();await save();render();break;
+   case 'title-go':await C.title.decide(el);state.titleConfirm=false;route(value==='start'||value==='settings'?'#/title/'+value:'#/title');break;
+   case 'title-continue':{var tInfo=await C.title.info(adapter,state);if(!tInfo.hasSave)break;await C.title.decide(el);if(state.session&&state.progress){route('#/home');break;}if(tInfo.remembered.length===1){await signedIn(await adapter.signInRemembered(tInfo.remembered[0].id));break;}state.notice='';route('#/profiles');break;}
+   // さいしょから＝あたらしい人を作る。保存データは消さない。セーブがあるときは、うっかり防止の確認を出す。
+   case 'title-new':{var tNew=await C.title.info(adapter,state);if(tNew.hasSave){sound('tap');state.titleConfirm=true;render();break;}await C.title.decide(el);state.notice='';state.selectedCourse='elem_mid';route('#/profiles/new');break;}
+   case 'title-new-go':await C.title.decide(el);state.titleConfirm=false;state.notice='';state.selectedCourse='elem_mid';route('#/profiles/new');break;
+   case 'title-new-cancel':state.titleConfirm=false;state.titleFocus=true;render();break;
+   case 'setting':if(!state.progress)break;state.progress.settings[el.dataset.key]=value;settings();await save();render();break;
    case 'parent':state.notice='';state.parentOpen=demo&&query.get('screen')==='parent';route('#/parent');break;
    case 'parent-check':if(Number(field('parent-answer'))===112){state.parentOpen=true;state.notice='';render();}else say('もう一度どうぞ。');break;
    case 'signout':if(C.sound){C.sound.stopAll();C.sound.setPrefs({sfx:'off',bgm:'off'});}await adapter.signOut();state.session=null;state.progress=null;state.current=null;state.parentOpen=false;route('#/profiles');break;
@@ -157,9 +167,16 @@
    compare:function(card){onAction(card);},
    seat:function(person,seat){if(!state.current)return;state.current.selectedChip=person;onAction(seat);}
  });
- root.addEventListener('hashchange',function(){if((location.hash||'#/profiles')!==lastRenderedHash)render();});
+ root.addEventListener('hashchange',function(){if((location.hash||'#/title')!==lastRenderedHash)render();});
+ // デモのタイトル: ?demo=1&screen=title&state=menu|start|settings|confirm&profile=1|0&still=1
+ function titleDemoRoute(){var v=query.get('state');state.titleConfirm=v==='confirm';return v==='start'||v==='confirm'?'#/title/start':v==='settings'?'#/title/settings':'#/title';}
  async function start(){
-  if(demo){
+  if(demo&&query.get('still')==='1')document.documentElement.dataset.still='on';
+  if(demo&&query.get('screen')==='title'&&query.get('profile')==='0'){
+   // セーブなし: プロフィールもセッションも作らない
+   ['calm','text'].forEach(function(k){if(query.has(k))document.documentElement.dataset[k]=query.get(k);});
+   location.hash=titleDemoRoute();await render();
+  }else if(demo){
    var sora=await adapter.createProfile({name:'そら',passphrase:'そらのことば',icon:'star'});
    await adapter.createProfile({name:'ゆうき',passphrase:'ゆうきのことば',icon:'compass',remember:true});
    await adapter.createProfile({name:'はな',passphrase:'はなのことば',icon:'leaf',remember:true});
@@ -172,7 +189,7 @@
    state.showAllTiers=query.get('state')==='others';state.pickedCourse=C.courses.IDS.includes(query.get('pickcourse'))?query.get('pickcourse'):course;state.selectedCourse=state.pickedCourse;state.progressCourse=C.courses.IDS.includes(query.get('progresscourse'))?query.get('progresscourse'):null;if(state.progressCourse)C.storage.ensureCourse(state.progress,state.progressCourse);
    var screen=query.get('screen')||'home',no=Number(query.get('q')||1),cur;
    if(query.has('stage')){try{state.stage=query.get('stage');no=C.courses.parse(state.stage).no;}catch(e){state.stage=null;}};
-   var routes={profiles:'#/profiles','profiles-new':'#/profiles/new',home:'#/home',stages:'#/stages',courses:'#/courses',question:no===28?'#/story/ask/1':'#/q/'+no,result:no===28?'#/story/ask/1/result':'#/q/'+no+'/result',story:'#/story/'+(query.get('page')||1),'story-ask':'#/story/ask/'+(query.get('ask')||1),'story-result':'#/story/ask/1/result','story-end':'#/story/end',progress:'#/progress',rest:'#/rest',view:'#/view','parent-gate':'#/parent',parent:'#/parent','today-end':'#/today-end'};
+   var routes={profiles:'#/profiles','profiles-new':'#/profiles/new',home:'#/home',stages:'#/stages',courses:'#/courses',question:no===28?'#/story/ask/1':'#/q/'+no,result:no===28?'#/story/ask/1/result':'#/q/'+no+'/result',story:'#/story/'+(query.get('page')||1),'story-ask':'#/story/ask/'+(query.get('ask')||1),'story-result':'#/story/ask/1/result','story-end':'#/story/end',progress:'#/progress',rest:'#/rest',view:'#/view','parent-gate':'#/parent',parent:'#/parent','today-end':'#/today-end',title:screen==='title'?titleDemoRoute():'#/title'};
    if(['question','result','story-ask','story-result'].indexOf(screen)>=0){if(screen==='story-ask'||screen==='story-result')no=28;cur=currentQuestion(no);var pick=query.get('pick'),demoState=query.get('state')||'';
     if(pick!==null){if(no===13)cur.response=pick.split('').map(Number);else if(no===8)cur.response=pick.split(',').filter(Boolean).map(Number);else cur.response=Number(pick);}
     if(screen==='result'||screen==='story-result'){cur.result=demoState||'correct';if(pick===null)cur.response=cur.result==='correct'?cur.problem.answer:(cur.problem.distractors[0]||{}).value;}
@@ -184,7 +201,7 @@
    }
    if(query.has('motionplay')){var key=query.get('motionplay'),data={};if(key==='q1-turn')data={sel:'.shape-sample svg',dir:Number(query.get('dir'))||1};if(key==='machine-step'&&cur)data={from:Math.max(0,cur.step-1),to:cur.step};if(key==='tap')data={pos:Number(query.get('pos'))||0};C.motion.request(state,key,data);}
    state.parentOpen=screen==='parent';state.returnTo='#/home';location.hash=routes[screen]||'#/home';await render();
-  }else{state.session=await adapter.getSession();if(state.session){state.progress=await adapter.loadProgress(state.session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};settings();}if(!location.hash)location.hash=state.session?'#/home':'#/profiles';await render();}
+  }else{state.session=await adapter.getSession();if(state.session){state.progress=await adapter.loadProgress(state.session.profileId);if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};settings();}if(!location.hash)location.hash='#/title';await render();}
   document.addEventListener('visibilitychange',function(){if(document.hidden&&!demo)save().catch(function(){});});
   setInterval(function(){if(!state.session||!state.progress||document.hidden||demo)return;if(state.progress.daily.date!==dateKey())state.progress.daily={date:dateKey(),seconds:0,extraMin:0};state.progress.daily.seconds++;if(state.progress.daily.seconds%15===0)save().catch(function(){});},1000);
  }
