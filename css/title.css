@@ -41,8 +41,14 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-op small{font-family:var(--t-mono);font-size:10px;letter-spacing:.16em;color:var(--t-sub);font-weight:500}
 
 /* ホログラム地図（背景） */
-.t-map{position:absolute;z-index:0;left:50%;top:31%;width:330px;height:330px;margin-left:-165px;perspective:760px;pointer-events:none}
-.t-screen:not([data-view="menu"]) .t-map{opacity:.35;top:20%}
+/* 大きさ --ms は画面の高さで決め、タイトル文字と SELECT MISSION のあいだ（空き帯）の真ん中に円盤を置く。
+   3D の板（.t-plane）は箱より外に広がるので、.t-map でクリップして横スクロールを出さない */
+.t-map{--ms:clamp(220px,calc(160vh - 1060px),330px);position:absolute;z-index:0;left:50%;top:calc(53.5% - 66px - .545 * var(--ms));
+  width:calc(var(--ms) + 24px);height:calc(var(--ms) + 24px);margin-left:calc(var(--ms) / -2 - 12px);padding:12px;   /* 12px は光（drop-shadow）が切れないための余白 */
+  perspective:760px;pointer-events:none;overflow:hidden;overflow:clip}
+@supports (height:100dvh){.t-map{--ms:clamp(220px,calc(160dvh - 1060px),330px)}}
+/* 設定は読みやすさ優先: 背景の地図は出さない */
+.t-screen[data-view="settings"] .t-map{display:none}
 .t-plane{width:100%;height:100%;transform:rotateX(58deg) rotateZ(calc(-24deg + var(--px,0) * 6deg));transform-style:preserve-3d;transition:transform .8s ease-out}
 .t-plane svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px rgba(73,242,211,.45))}
 .t-grid line{stroke:rgba(73,242,211,.16);stroke-width:.8}
@@ -53,11 +59,10 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-wp .done{fill:var(--t-amber);stroke:var(--t-amber)}
 .t-ping{fill:none;stroke:var(--t-amber);stroke-width:1.5;transform-box:fill-box;transform-origin:center;opacity:0}
 .t-sweep{transform-box:view-box;transform-origin:150px 150px}
-.t-base{position:absolute;left:50%;top:50%;width:300px;height:110px;margin:-6px 0 0 -150px;border-radius:50%;background:radial-gradient(closest-side,rgba(73,242,211,.25),transparent);transform:translateY(80px)}
+.t-base{position:absolute;left:7.5%;top:71%;width:85%;height:31%;border-radius:50%;background:radial-gradient(closest-side,rgba(73,242,211,.25),transparent)}
 
 /* ロゴ */
 .t-hero{position:relative;z-index:3;margin-top:max(48px,7vh);text-align:center;transform-origin:50% 0}
-.t-screen:not([data-view="menu"]) .t-hero{margin-top:20px;transform:scale(.8)}
 .t-code{font-family:var(--t-mono);font-size:11px;letter-spacing:.34em;color:var(--t-holo)}
 .t-logo{position:relative;display:inline-block;margin-top:10px;padding:10px 18px 12px;--bc:var(--t-holo);--bl:14px;background:var(--br),linear-gradient(180deg,rgba(73,242,211,.10),rgba(73,242,211,.02));overflow:hidden;isolation:isolate}
 .t-logo h1{position:relative;font-size:clamp(30px,9.8vw,40px);font-weight:800;letter-spacing:.08em;line-height:1.25;color:var(--t-ink);text-shadow:0 0 10px rgba(73,242,211,.75),0 0 28px rgba(73,242,211,.35)}
@@ -108,23 +113,70 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-ghost{min-height:48px;background:transparent;font-size:16px;font-weight:500;color:#CDEDE8}
 .t-ghost.on{background:rgba(73,242,211,.10)}
 
-/* 設定 */
-.t-panel{position:relative;padding:12px 12px 14px;--bc:var(--t-holo);--bl:16px;background:var(--br),rgba(3,20,27,.92)}
-.t-panel-h{display:flex;align-items:baseline;gap:12px;padding:6px 8px 12px;border-bottom:1px solid var(--t-line);margin-bottom:12px}
-.t-panel-h h2{font-size:20px;font-weight:800;letter-spacing:.14em;line-height:1.4}
-.t-panel-h span{font-family:var(--t-mono);font-size:11px;letter-spacing:.2em;color:var(--t-holo)}
-.t-row{min-height:58px}
-.t-lb{flex:1}
-.t-segsw{display:flex;font-family:var(--t-mono);font-size:12px;font-weight:700;letter-spacing:.1em;border:1px solid var(--t-line)}
-.t-segsw span{width:44px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--t-sub);transition:background .2s,color .2s}
-.t-row[aria-checked="true"] .t-segsw span:first-child{background:var(--t-holo);color:#03111A}
-.t-row[aria-checked="false"] .t-segsw span:last-child{background:#5E7470;color:#fff}
+/* ふりがな: タイトルの暗い地でも読める色。字間は付けない（ルビがずれないように）。行の高さはボタンの min-height で吸収 */
+.t-screen rt{color:#BFE9E2;letter-spacing:0;font-weight:600}
+.t-screen ruby{ruby-position:over}
+.t-item .t-lb{flex:1;min-width:0;line-height:1.3}
+html[data-ruby="on"] .t-item .t-lb,html[data-ruby="on"] .t-ttl{line-height:1.9}
+html[data-ruby="on"] .t-screen{line-height:1.8}
+
+/* 設定（1画面に全部。縦に長いのでページごとスクロール。見出しの「とじる」は上に貼りつく） */
+/* 縦は visible（とじるの sticky のため）。横は clip（スクロール容器にならないので sticky は効いたまま、横スクロールは出ない） */
+.t-screen[data-view="settings"]{overflow:visible;overflow-x:clip}
+.t-screen[data-view="settings"] .t-hero{display:none}
+.t-screen[data-view="settings"] .t-dock{margin-top:12px;padding-top:0}
+.t-panel{position:relative;padding:0 12px 14px;--bc:var(--t-holo);--bl:16px;background:var(--br),rgba(3,20,27,.94);font-size:calc(16px * var(--font-scale,1))}
+.t-panel-h{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;display:flex;align-items:center;gap:10px;margin:0 -12px 8px;padding:10px 12px 10px 20px;border-bottom:1px solid var(--t-line);background:#041A22}
+.t-panel-h h2{font-size:20px;font-weight:800;letter-spacing:.14em;line-height:1.5}
+.t-panel-h h2:focus{outline:none}
+.t-panel-h h2:focus-visible{outline:3px solid var(--t-amber);outline-offset:3px}
+.t-en{font-family:var(--t-mono);font-size:11px;font-weight:500;letter-spacing:.2em;color:var(--t-holo)}
+.t-panel-h .t-en{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:clip}
+.t-x{flex:none;min-width:72px;min-height:44px;padding:4px 12px;font-weight:700;letter-spacing:.08em;border:1px solid var(--t-holo);background:rgba(73,242,211,.10);color:var(--t-ink)}
+.t-lock{margin:4px 0 8px;padding:10px 12px;border-left:3px solid var(--t-amber);background:rgba(255,181,71,.10);color:#FFF1DA;font-size:15px;line-height:1.8}
+.t-grp{padding:8px 0 10px;border-bottom:1px solid var(--t-line)}
+.t-grp:last-of-type{border-bottom:0}
+.t-grp h3{display:flex;align-items:baseline;gap:10px;margin:4px 4px 6px;font-size:16px;font-weight:800;letter-spacing:.02em;color:var(--t-ink)}
+.t-grp h3 .t-en{letter-spacing:.16em}
+.t-sw,.t-static,.t-field{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin-top:6px;padding:8px 10px 8px 14px;text-align:left;background:var(--t-panel);border-left:2px solid var(--t-line)}
+.t-sw{flex-wrap:wrap;row-gap:8px;font-weight:700;letter-spacing:.04em}
+.t-sw:not(:disabled):hover{background:rgba(73,242,211,.12)}
+.t-lb{flex:1;min-width:0}
+/* ラベルは文節の塊（.t-nw）の間でだけ折る。塊がスイッチと並ばない幅（320px・文字特大など）では、スイッチが次の行の右へ回る */
+.t-nw{display:inline-block;white-space:nowrap}
+.t-sw .t-lb{flex:1 1 0;min-width:min-content}
+.t-sw .t-segsw,.t-sw .t-arw{margin-left:auto}
+.t-static,.t-field{flex-wrap:wrap;font-weight:700}
+.t-static .t-val{flex:1 1 100%;font-weight:500;font-size:.9em;color:#CDEDE8}
+.t-field .t-lb{flex:1 1 100%}
+/* 文字の大きさ: 3つを縦に積む（「もっと大きい」が どの幅でも1行に入るように） */
+.t-choices{display:flex;flex-direction:column;gap:6px;flex:1 1 100%}
+.t-choice{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:6px 10px;font-weight:700;font-size:15px;border:1px solid var(--t-line);background:rgba(4,26,34,.9);color:var(--t-ink)}
+.t-choice[aria-pressed="true"]{background:var(--t-holo);border-color:var(--t-holo);color:#03111A}
+.t-choice[aria-pressed="true"] rt{color:#03111A}
+.t-segsw{flex:none;display:flex;font-family:var(--t-mono);font-size:12px;font-weight:700;letter-spacing:.06em;border:1px solid var(--t-line)}
+.t-segsw span{min-width:44px;height:32px;padding:0 6px;display:flex;align-items:center;justify-content:center;color:var(--t-sub);white-space:nowrap;transition:background .2s,color .2s}
+.t-sw[aria-checked="true"] .t-segsw span:first-child{background:var(--t-holo);color:#03111A}
+.t-sw[aria-checked="false"] .t-segsw span:last-child{background:#5E7470;color:#fff}
 .t-arw{font-family:var(--t-mono);color:var(--t-holo);font-size:18px}
-.t-note{margin-top:12px;padding:0 8px;font-size:14px;color:#E6FFFA}
+.t-small{margin:8px 4px 0;font-size:.875em;line-height:1.8;color:#CDEDE8}
+.t-close.t-ghost{margin-top:12px;justify-content:center;padding:0 16px;border:1px solid var(--t-line)}
+/* 名前を選ぶ前（押せない）: base.css の opacity:.45 を打ち消す。文字は薄くせず（AA 以上を保つ）、
+   「押せない」は 破線の枠 と 鍵のしるし で表す */
+.t-screen button:disabled{opacity:1;cursor:default}
+.t-sw:disabled,.t-choice:disabled{color:#D5EEEA;background:rgba(4,26,34,.6);border:1px dashed rgba(159,204,197,.6)}
+.t-sw:disabled .t-segsw span{color:#C4DEDA}
+.t-panel.is-locked .t-sw:disabled .t-lb::before,.t-panel.is-locked .t-field > .t-lb::before{content:"";display:inline-block;width:12px;height:16px;margin-right:8px;vertical-align:-1px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath d='M3 7V5a3 3 0 0 1 6 0v2' fill='none' stroke='%23FFB547' stroke-width='2'/%3E%3Crect x='1' y='7' width='10' height='8' rx='1.5' fill='%23FFB547'/%3E%3C/svg%3E") center/contain no-repeat}
+.t-sw:disabled[aria-checked="true"] .t-segsw span:first-child,.t-choice:disabled[aria-pressed="true"]{background:#2E6F66;border-color:#2E6F66;color:#fff}
+.t-sw:disabled[aria-checked="false"] .t-segsw span:last-child{background:#4A5A57;color:#fff}
+.t-choice:disabled[aria-pressed="true"] rt{color:#fff}
 
 /* 確認ダイアログ（さいしょから） */
 .t-dialog-wrap{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,11,17,.72)}
 .t-dialog{width:100%;max-width:340px;padding:18px 16px 16px;--bc:var(--t-amber);--bl:14px;background:var(--br),#05202A;font-size:16px;line-height:1.7}
+/* 「あた／らしい」と語の途中で折れないよう、スペース・句読点で折る（はみ出すときだけ どこでも折る） */
+.t-dialog #t-confirm-text{word-break:keep-all;overflow-wrap:anywhere}
 .t-dialog-h{font-family:var(--t-mono);font-size:11px;letter-spacing:.24em;color:var(--t-amber);margin-bottom:8px}
 .t-dialog-row{display:flex;gap:10px;margin-top:16px}
 .t-btn{position:relative;flex:1;min-height:48px;padding:8px 12px;font-weight:700;letter-spacing:.08em;border:1px solid var(--t-line);background:rgba(4,26,34,.9)}
@@ -149,8 +201,7 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 @keyframes t-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes t-rot{to{transform:rotate(360deg)}}
 @keyframes t-ping{0%{opacity:.9;transform:scale(.6)}80%,100%{opacity:0;transform:scale(2.4)}}
-@keyframes t-map-in{from{opacity:1;top:31%}}
-@keyframes t-map-out{from{opacity:.35;top:20%}}
+@keyframes t-map-out{from{opacity:0}}
 .t-sweep{animation:t-rot 10s linear 6}
 .t-ping{animation:t-ping 3.5s 2.6s ease-out 8}
 .t-press span{animation:t-pulse 4s 1.8s ease-in-out 6}
@@ -163,15 +214,21 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-boot .t-dock{animation:t-rise .7s .7s ease-out both}
 .t-fwd .t-view{animation:t-enter .26s ease-out both}
 .t-back .t-view{animation:t-enter-back .26s ease-out both}
-.t-fwd .t-map{animation:t-map-in .45s cubic-bezier(.2,.8,.2,1) backwards}
-.t-back .t-map{animation:t-map-out .45s cubic-bezier(.2,.8,.2,1) backwards}
+.t-back .t-map{animation:t-map-out .45s cubic-bezier(.2,.8,.2,1) backwards}   /* 設定（地図なし）→ メニューで地図をふわっと出す */
 
 /* 静止（低刺激・reduced・still）: 基本のスタイルが最終形なので、動きを消すだけで完成形になる */
 .t-still,.t-still *,.t-still ::before,.t-still ::after,
 html[data-calm="on"] .t-screen,html[data-calm="on"] .t-screen *,html[data-calm="on"] .t-screen ::before,html[data-calm="on"] .t-screen ::after,
 html[data-still="on"] .t-screen,html[data-still="on"] .t-screen *,html[data-still="on"] .t-screen ::before,html[data-still="on"] .t-screen ::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){.t-screen,.t-screen *,.t-screen ::before,.t-screen ::after{animation:none!important;transition:none!important}}
-@media (max-height:700px){
-  .t-hero{margin-top:24px}.t-map{top:27%}
-  .t-item{min-height:56px}.t-slot{min-height:116px}.t-row{min-height:52px}
+/* 低い画面（375×667〜高さ800 など）: 地図を小さく、ロゴまわりと項目の余白を詰める。ボタンは 44px 以上を保つ。
+   741〜800 はふつうの配置だと空き帯が狭く、地図が SELECT MISSION に重なるので、こちらに入れる */
+@media (max-height:800px){
+  .t-hero{margin-top:12px}.t-code{display:none}.t-logo{margin-top:0;padding:6px 14px 8px}.t-sub{margin-top:6px}
+  .t-map{--ms:240px;top:calc(50% - 59px - .545 * var(--ms));opacity:.7}   /* 667 の高さでは前とほぼ同じ位置（円盤が 4px ほど上） */
+  .t-dock{padding-top:12px}.t-press{margin-bottom:8px}.t-menu{gap:8px}
+  .t-item{min-height:52px}.t-slot{min-height:0;padding-top:10px;padding-bottom:10px}
+  .t-holo{width:52px;height:62px}.t-holo img{width:52px;margin-left:-26px}
+  .t-screen{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
 }
+@media (max-height:600px){.t-map{display:none}}

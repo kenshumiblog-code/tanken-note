@@ -2,8 +2,9 @@
  'use strict';
  var C=root.Chiiku,app=document.getElementById('app'),query=new URLSearchParams(location.search),demo=query.get('demo')==='1';
  var adapter;try{adapter=demo?new C.storage.MemoryAdapter():new C.storage.LocalStorageAdapter();}catch(error){app.textContent=C.kanji.plain('保存場所を開けませんでした。ブラウザの保存設定を確認してください。',{course:'elem_low'});return;}
- var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/home',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages',motion:[],titleView:null,titleBooted:false,titleConfirm:false};
- var TITLE=/^#\/title(\/start|\/settings)?$/;
+ var state={session:null,progress:null,current:null,returnTo:'#/home',viewReturn:'#/title',parentOpen:false,selectedIcon:'star',demo:demo,notice:'',feeling:null,stage:null,selectedCourse:'elem_mid',pickedCourse:'elem_mid',showAllTiers:false,progressCourse:null,coursesReturn:'#/stages',motion:[],titleView:null,titleBooted:false,titleConfirm:false};
+ // タイトル: #/title（メニュー）と #/title/settings（アプリに1つだけの設定画面）。古い #/title/start・#/view は render で置き換える
+ var TITLE=/^#\/title(\/settings)?$/;
  var lastRenderedHash = null, renderVersion=0, actionPending=false;
  var icons={compass:'✥',star:'★',leaf:'♧',moon:'☾',bird:'♢',mountain:'△'};
  var iconNames={compass:'コンパス',star:'星',leaf:'葉',moon:'月',bird:'鳥',mountain:'山'};
@@ -11,8 +12,10 @@
  function esc(s){return C.ruby.esc(String(s));}function ruby(s){return C.ruby.esc(String(s));}
  function btn(text,action,cls,extra){return '<button type="button" class="btn '+(cls||'')+'" data-action="'+action+'" '+(extra||'')+'>'+ruby(text)+'</button>';}
  function route(hash){if(location.hash===hash)render();else location.hash=hash;}
+ // 古いルートの置き換え（履歴を増やさない。history が無いテスト環境では hash を書いてすぐ描く）
+ function redirect(hash){if(root.history&&typeof root.history.replaceState==='function'){root.history.replaceState(root.history.state,'',hash);render();}else{location.hash=hash;render();}}
  function shell(body,bar){return '<section class="screen">'+body+'</section>'+(bar?'<nav class="bottombar">'+bar+'</nav>':'')+(demo?'<span class="demo-tag">デモ</span>':'');}
- function top(){return '<div class="topbar"><span class="brand">親子で考えるあそび（仮）</span>'+btn('見え方と音','view','small')+'</div>';}
+ function top(){return '<div class="topbar"><span class="brand">親子で考えるあそび（仮）</span>'+btn('設定','view','small')+'</div>';}
  function goRest(){state.returnTo=location.hash||'#/home';route('#/rest');}
  function save(){if(!state.session||!state.progress)return Promise.resolve();return adapter.saveProgress(state.session.profileId,state.progress).then(function(){var old=document.getElementById('storage-warning');if(old)old.remove();}).catch(function(error){if(!document.getElementById('storage-warning')){var warning=document.createElement('div');warning.id='storage-warning';warning.className='storage-warning';warning.setAttribute('role','alert');warning.textContent=C.kanji.plain('保存できませんでした。空き容量やブラウザの保存設定を確認してください。',C.kanji.ctxFor(state,location.hash));document.body.appendChild(warning);}throw error;});}
  function settings(){if(!state.progress)return;var s=state.progress.settings;['calm','text','age'].forEach(function(k){document.documentElement.dataset[k]=s[k];});document.documentElement.dataset.ruby=(s.course!=='adult'||s.ruby==='on')?'on':'off';if(C.sound)C.sound.setPrefs({sfx:s.sfx,bgm:s.bgm,calm:s.calm});}
@@ -52,12 +55,13 @@
  function storyEnd(value){return C.screens['story'](screenContext(),'storyEnd',value);}
  function progress(value){return C.screens['progress'](screenContext(),'progress',value);}
  function rest(value){return C.screens['rest'](screenContext(),'rest',value);}
- function view(value){return C.screens['view'](screenContext(),'view',value);}
  function parent(value){return C.screens['parent'](screenContext(),'parent',value);}
  function todayEnd(value){return C.screens['today-end'](screenContext(),'todayEnd',value);}
  function title(value){return C.screens['title'](screenContext(),value);}
  async function render(){
    var version=++renderVersion,hash=location.hash||'#/title',html;
+   if(hash==='#/title/start'){redirect('#/title');return;}
+   if(hash==='#/view'){redirect('#/title/settings');return;}   // 「見え方と音」は統合した設定画面へ（state.viewReturn はそのまま）
    if(!state.session&&hash!=='#/profiles'&&hash!=='#/profiles/new'&&hash!=='#/parent'&&!TITLE.test(hash)){route('#/profiles');return;}
    if(TITLE.test(hash))html=await title(hash.split('/')[2]||'menu');
    else if(hash==='#/profiles')html=await profilesView();
@@ -73,7 +77,6 @@
    else if(hash==='#/stages')html=C.screens.stages(screenContext());
    else if(hash==='#/courses')html=C.screens.courses(screenContext());
    else if(hash==='#/rest')html=rest();
-   else if(hash==='#/view')html=view();
    else if(hash==='#/parent')html=parent();
    else if(hash==='#/today-end')html=todayEnd();
    else {route('#/home');return;}
@@ -120,18 +123,19 @@
    case 'progress':route('#/progress');break;
    case 'rest':goRest();break;
    case 'resume':route(state.returnTo||'#/home');break;
-   case 'view':state.viewReturn=location.hash;route('#/view');break;
-   case 'view-back':route(state.viewReturn||'#/home');break;
-   case 'title-go':await C.title.decide(el);state.titleConfirm=false;route(value==='start'||value==='settings'?'#/title/'+value:'#/title');break;
+   // 設定（#/title/settings）: アプリの中から開いたら、とじると元の画面へ。タイトルから開いたらタイトルへ
+   case 'view':{var from=location.hash||'#/title';state.viewReturn=TITLE.test(from)||from==='#/view'?'#/title':from;route('#/title/settings');break;}
+   case 'view-back':route(state.viewReturn||'#/title');break;
+   case 'title-go':await C.title.decide(el);state.titleConfirm=false;if(value==='settings'){state.viewReturn='#/title';route('#/title/settings');}else route('#/title');break;
    case 'title-continue':{var tInfo=await C.title.info(adapter,state);if(!tInfo.hasSave)break;await C.title.decide(el);if(state.session&&state.progress){route('#/home');break;}if(tInfo.remembered.length===1){await signedIn(await adapter.signInRemembered(tInfo.remembered[0].id));break;}state.notice='';route('#/profiles');break;}
-   // さいしょから＝あたらしい人を作る。保存データは消さない。セーブがあるときは、うっかり防止の確認を出す。
+   // 始める（もと「さいしょから」）＝あたらしい人を作る。保存データは消さない。セーブがあるときは、うっかり防止の確認を出す。
    case 'title-new':{var tNew=await C.title.info(adapter,state);if(tNew.hasSave){sound('tap');state.titleConfirm=true;render();break;}await C.title.decide(el);state.notice='';state.selectedCourse='elem_mid';route('#/profiles/new');break;}
    case 'title-new-go':await C.title.decide(el);state.titleConfirm=false;state.notice='';state.selectedCourse='elem_mid';route('#/profiles/new');break;
    case 'title-new-cancel':state.titleConfirm=false;state.titleFocus=true;render();break;
-   case 'setting':if(!state.progress)break;state.progress.settings[el.dataset.key]=value;settings();await save();render();break;
+   case 'setting':if(!state.progress)break;state.progress.settings[el.dataset.key]=value;state.titleRefocus=el.dataset.key;settings();await save();render();break;
    case 'parent':state.notice='';state.parentOpen=demo&&query.get('screen')==='parent';route('#/parent');break;
    case 'parent-check':if(Number(field('parent-answer'))===112){state.parentOpen=true;state.notice='';render();}else say('もう一度どうぞ。');break;
-   case 'signout':if(C.sound){C.sound.stopAll();C.sound.setPrefs({sfx:'off',bgm:'off'});}await adapter.signOut();state.session=null;state.progress=null;state.current=null;state.parentOpen=false;route('#/profiles');break;
+   case 'signout':if(C.sound){C.sound.stopAll();C.sound.setPrefs({sfx:'off',bgm:'off'});}var dsx=document.documentElement.dataset;dsx.calm='off';dsx.text='m';dsx.age='ten';   // 名前を選ぶ前は既定の見た目（index.html と同じ）await adapter.signOut();state.session=null;state.progress=null;state.current=null;state.parentOpen=false;route('#/profiles');break;
    case 'forget':await adapter.setRemember(value,false);render();break;
    case 'limit':state.progress.settings.dailyLimitMin=Number(value);await save();render();break;
    case 'extend':state.progress.daily.extraMin+=5;await save();route('#/home');break;
@@ -168,8 +172,8 @@
    seat:function(person,seat){if(!state.current)return;state.current.selectedChip=person;onAction(seat);}
  });
  root.addEventListener('hashchange',function(){if((location.hash||'#/title')!==lastRenderedHash)render();});
- // デモのタイトル: ?demo=1&screen=title&state=menu|start|settings|confirm&profile=1|0&still=1
- function titleDemoRoute(){var v=query.get('state');state.titleConfirm=v==='confirm';return v==='start'||v==='confirm'?'#/title/start':v==='settings'?'#/title/settings':'#/title';}
+ // デモのタイトル: ?demo=1&screen=title&state=menu|settings|confirm&profile=1|0&still=1（state=start は menu と同じ）
+ function titleDemoRoute(){var v=query.get('state');state.titleConfirm=v==='confirm';if(v==='settings'){state.viewReturn='#/title';return '#/title/settings';}return '#/title';}
  async function start(){
   if(demo&&query.get('still')==='1')document.documentElement.dataset.still='on';
   if(demo&&query.get('screen')==='title'&&query.get('profile')==='0'){
