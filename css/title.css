@@ -36,7 +36,7 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-sys i{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--t-holo);box-shadow:0 0 6px var(--t-holo)}
 .t-op{display:flex;align-items:center;gap:8px;min-height:44px;max-width:52%;padding:4px 12px 4px 4px;background:var(--t-panel);border-left:2px solid var(--t-holo);
   clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
-.t-op img{flex:none;width:36px;height:36px;object-fit:cover;object-position:50% 6%;background:rgba(73,242,211,.12)}
+.t-op img{flex:none;width:36px;height:36px;object-fit:cover;background:rgba(73,242,211,.22)}
 .t-op span{display:flex;flex-direction:column;min-width:0;font-size:14px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .t-op small{font-family:var(--t-mono);font-size:10px;letter-spacing:.16em;color:var(--t-sub);font-weight:500}
 
@@ -100,8 +100,9 @@ canvas.t-motes{position:absolute;inset:0;width:100%;height:100%;display:block;po
 .t-hd span:last-child{color:var(--t-sub)}
 .t-bd{display:flex;gap:14px;align-items:center;min-width:0}
 .t-bd > span:last-child{min-width:0;flex:1}
-.t-holo{position:relative;flex:none;width:64px;height:76px;overflow:hidden;background:linear-gradient(180deg,rgba(73,242,211,.18),rgba(73,242,211,.04));--bc:var(--t-holo);--bl:8px}
-.t-holo img{position:absolute;left:50%;top:4px;width:62px;max-width:none;margin-left:-31px;filter:sepia(1) hue-rotate(120deg) saturate(1.6) brightness(1.05);opacity:.9}
+.t-holo{position:relative;flex:none;width:64px;height:76px;overflow:hidden;background:linear-gradient(180deg,rgba(73,242,211,.30),rgba(73,242,211,.14));--bc:var(--t-holo);--bl:8px}
+/* 新キャラ（chara_bust）は髪とスーツが黒いので、明るさを上げて暗い背景に沈まないようにする。枠いっぱいに入れて顔を上寄せ */
+.t-holo img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 0;filter:sepia(1) hue-rotate(120deg) saturate(1.3) brightness(1.5) contrast(.9);opacity:.92}
 .t-holo::after{content:"";position:absolute;inset:0;background:var(--br),repeating-linear-gradient(0deg,rgba(3,17,26,.35) 0 1px,transparent 1px 3px)}
 .t-ttl{display:block;font-size:20px;font-weight:800;letter-spacing:.12em}
 .t-meta{display:block;font-size:13px;font-weight:500;color:#CDEDE8;margin-top:2px;overflow-wrap:anywhere}
@@ -228,7 +229,7 @@ html[data-still="on"] .t-screen,html[data-still="on"] .t-screen *,html[data-stil
   .t-map{--ms:240px;top:calc(50% - 59px - .545 * var(--ms));opacity:.7}   /* 667 の高さでは前とほぼ同じ位置（円盤が 4px ほど上） */
   .t-dock{padding-top:12px}.t-press{margin-bottom:8px}.t-menu{gap:8px}
   .t-item{min-height:52px}.t-slot{min-height:0;padding-top:10px;padding-bottom:10px}
-  .t-holo{width:52px;height:62px}.t-holo img{width:52px;margin-left:-26px}
+  .t-holo{width:56px;height:64px}   /* 顔が見えるよう高さ 64px は保つ */
   .t-screen{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
 }
 @media (max-height:600px){.t-map{display:none}}

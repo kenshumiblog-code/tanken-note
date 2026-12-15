@@ -61,7 +61,7 @@
   // 「続きから」＝ SAVE DATA カード（大きめの項目）
   function slot(env, data, kctx) {
     var state = env.state, C2 = env.C, h, ttl = '<span class="t-ttl">' + word('続きから', kctx) + '</span>';
-    var holo = '<span class="t-holo"><img src="assets/img/mio_normal.png" alt=""></span>';
+    var holo = '<span class="t-holo"><img src="assets/img/chara_bust.webp" width="192" height="192" alt=""></span>';
     if (!data.hasSave) {
       return '<button type="button" class="t-item t-slot is-off" data-action="title-continue" aria-disabled="true" aria-describedby="t-nosave">' +
         '<span class="t-hd" aria-hidden="true"><span>SAVE DATA --</span><span>NO DATA</span></span>' +
@@ -167,7 +167,7 @@
         if (!state.titleBooted) cls.push('t-boot');            // 登場の動きは最初の1回だけ
         if (moved) cls.push(view === 'menu' ? 't-back' : 't-fwd');
       }
-      var op = state.session ? '<div class="t-op"><img src="assets/img/mio_normal.png" alt=""><span><small aria-hidden="true">OPERATOR</small>' + C.kanji.user(state.session.name) + '</span></div>' : '';
+      var op = state.session ? '<div class="t-op"><img src="assets/img/chara_bust.webp" width="192" height="192" alt=""><span><small aria-hidden="true">OPERATOR</small>' + C.kanji.user(state.session.name) + '</span></div>' : '';
       var dialog = state.titleConfirm && view === 'menu' ?
         '<div class="t-dialog-wrap"><div class="t-dialog" role="alertdialog" aria-modal="true" aria-labelledby="t-confirm-text"><p class="t-dialog-h" aria-hidden="true">CONFIRM</p>' +
         '<p id="t-confirm-text">いまのセーブは そのまま のこるよ。あたらしい人として はじめる？</p>' +
