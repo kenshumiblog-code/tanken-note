@@ -58,6 +58,8 @@
  function parent(value){return C.screens['parent'](screenContext(),'parent',value);}
  function todayEnd(value){return C.screens['today-end'](screenContext(),'todayEnd',value);}
  function title(value){return C.screens['title'](screenContext(),value);}
+ // 背景（css/hud.css の html[data-bg]）: 問題・答え・おはなし＝mission、ひと休み＝rest、タイトル・設定＝none（title.css の背景）、ほか＝home
+ function bgFor(hash){return TITLE.test(hash)?'none':/^#\/(q|story)\//.test(hash)?'mission':hash==='#/rest'?'rest':'home';}
  async function render(){
    var version=++renderVersion,hash=location.hash||'#/title',html;
    if(hash==='#/title/start'){redirect('#/title');return;}
@@ -83,7 +85,7 @@
    if(version!==renderVersion||hash!==(location.hash||'#/title'))return;
    if(!TITLE.test(hash)){state.titleView=null;state.titleConfirm=false;}
    var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(entered&&C.sound)C.sound.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
-   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);document.documentElement.dataset.screen=TITLE.test(hash)?'title':'';app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);if(C.title){if(TITLE.test(hash))C.title.mount(app,state);else C.title.stop();}
+   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);document.documentElement.dataset.screen=TITLE.test(hash)?'title':'';document.documentElement.dataset.bg=bgFor(hash);document.documentElement.dataset.course=state.progress?state.progress.settings.course:'';app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);if(C.title){if(TITLE.test(hash))C.title.mount(app,state);else C.title.stop();}
    if(hash==='#/parent'&&state.parentOpen){var people=await adapter.listProfiles(),list=document.getElementById('remembered-list');if(list)list.innerHTML=C.kanji.page(people.filter(function(p){return p.remembered;}).map(function(p){return '<div class="row">'+C.kanji.user(p.name)+btn('覚えるのをやめる','forget','small','data-value="'+esc(p.id)+'"')+'</div>';}).join(''),ctx);}
    if(demo&&query.get('anchor')){var go=function(){var anchor=document.getElementById(query.get('anchor'));if(!anchor)return;if(anchor.scrollIntoView)anchor.scrollIntoView({block:'start',behavior:'auto'});else{var offset=parseFloat(getComputedStyle(anchor).scrollMarginTop)||0;window.scrollTo(0,Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-offset));}};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(go);});}
    else if(hash !== lastRenderedHash)window.scrollTo(0,0);

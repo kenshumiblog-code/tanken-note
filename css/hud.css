@@ -1,0 +1,131 @@
+/* ゲーム中の画面の HUD 見た目（タイトル＝title.css の雰囲気に合わせる）。
+   色は tokens.css の body（ダーク）トークン。絵の面（ホロ紙）だけ --paper-*（明るい色）に戻す。
+   動きは足さない（animation/transition なし）。低刺激では 背景画像なし・光なし・不透明。 */
+
+/* ---------- 背景 ---------- */
+/* iOS Safari は 背景の固定指定（attachment の fixed） が壊れているので、固定の疑似要素に背景を描く。
+   body は透明にして、html の暗い色を下地にする（画像の読み込み前もこの色） */
+html{background:#03111A}
+body{background:transparent}
+body::before{content:"";position:fixed;z-index:-1;left:0;right:0;top:0;bottom:0;pointer-events:none;
+  background-color:#03111A;background-repeat:no-repeat,repeat,repeat,no-repeat;background-position:center;
+  background-size:100% 100%,24px 24px,24px 24px,100% 100%;
+  /* 画像を使わないときの「コード生成」背景: タイトルと同じ 光だまり＋グリッド＋縦グラデ */
+  background-image:radial-gradient(90% 50% at 50% 52%,rgba(29,143,126,.22),transparent 70%),
+    linear-gradient(rgba(73,242,211,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(73,242,211,.05) 1px,transparent 1px),
+    linear-gradient(180deg,#041821,#03111A 60%,#020B11)}
+/* ツールバーが縮んでも すき間が出ないよう、大きいほうのビューポートの高さにする */
+@supports (height:100lvh){body::before{bottom:auto;height:100lvh}}
+/* 画像の上に 薄い暗幕（文字を読みやすく） */
+html[data-bg="home"] body::before{background-repeat:no-repeat;background-size:100% 100%,cover;background-position:center,center bottom;
+  background-image:linear-gradient(180deg,rgba(3,17,26,.5),rgba(3,17,26,.3) 45%,rgba(3,17,26,.45)),url("../assets/img/bg_home.webp")}
+html[data-bg="mission"] body::before{background-repeat:no-repeat;background-size:100% 100%,cover;background-position:center,center;
+  background-image:linear-gradient(180deg,rgba(3,17,26,.35),rgba(3,17,26,.35) 60%,rgba(3,17,26,.5)),url("../assets/img/bg_mission.webp")}
+html[data-bg="rest"] body::before{background-repeat:no-repeat;background-size:100% 100%,cover;background-position:center,center top;
+  background-image:linear-gradient(180deg,rgba(3,17,26,.62),rgba(3,17,26,.42) 45%,rgba(3,17,26,.55)),url("../assets/img/bg_rest.webp")}
+/* 低刺激: 画像を使わず、おだやかな単色に近いグラデ */
+html[data-calm="on"] body::before,html[data-calm="on"][data-bg] body::before{background:linear-gradient(180deg,#05161E,#03111A 60%)}
+/* タイトル・設定は title.css の背景をそのまま使う */
+html[data-screen="title"] body::before{display:none}
+
+/* ---------- HUD 角かっこ（title.css の --br と同じ描き方。--bc/--bl は各要素で決める） ---------- */
+#app{--bc:var(--accent);--bl:12px}
+:where(#app *),#app *::before,#app *::after{
+  --br:linear-gradient(var(--bc),var(--bc)) 0 0/var(--bl) 2px no-repeat,linear-gradient(var(--bc),var(--bc)) 0 0/2px var(--bl) no-repeat,
+       linear-gradient(var(--bc),var(--bc)) 100% 0/var(--bl) 2px no-repeat,linear-gradient(var(--bc),var(--bc)) 100% 0/2px var(--bl) no-repeat,
+       linear-gradient(var(--bc),var(--bc)) 0 100%/var(--bl) 2px no-repeat,linear-gradient(var(--bc),var(--bc)) 0 100%/2px var(--bl) no-repeat,
+       linear-gradient(var(--bc),var(--bc)) 100% 100%/var(--bl) 2px no-repeat,linear-gradient(var(--bc),var(--bc)) 100% 100%/2px var(--bl) no-repeat}
+
+/* ---------- 文字 ---------- */
+rt{color:var(--color-ruby)}
+a{color:var(--color-primary)}
+.brand,.topbar{color:var(--color-text-sub)}
+.brand::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;vertical-align:2px;border-radius:50%;background:var(--accent);box-shadow:var(--hud-glow-s)}
+/* 見出しの左に コース色の角かっこ「[」 */
+.screen>h1,.greeting h1,.card h2,.screen>h2,#explain>h2{padding-left:14px;
+  background:linear-gradient(var(--accent),var(--accent)) 0 0/2px 100% no-repeat,linear-gradient(var(--accent),var(--accent)) 0 0/8px 2px no-repeat,linear-gradient(var(--accent),var(--accent)) 0 100%/8px 2px no-repeat}
+/* ---------- 面（カード・パネル） ---------- */
+.card,.stage-card{--bc:var(--accent);--bl:12px;background:var(--br),var(--hud-panel);border:1px solid var(--color-line);border-radius:2px;box-shadow:var(--hud-glow)}
+.hint-box{background:var(--color-hint-bg);border:1px solid var(--color-line);border-left:3px solid var(--color-accent);border-radius:2px}
+.hint-box>strong:first-child{color:var(--color-accent)}
+.placeholder{background:var(--hud-panel);border:1px dashed var(--color-border);color:var(--color-text-sub)}
+.label,.tier-badge{border-color:var(--color-primary);color:var(--color-primary);border-radius:2px;background:rgba(3,17,26,.55)}
+.mission-row,.summary-table td,.summary-table th{border-bottom-color:var(--color-line)}
+.mission-row{color:var(--color-text)}
+.summary-table th{color:var(--color-text-sub)}
+.progress-boxes{color:var(--accent)}
+.tick{color:var(--color-correct);font-weight:800}
+
+/* ---------- ボタン ---------- */
+.btn{background:var(--hud-panel);border:1px solid var(--color-primary);border-radius:2px;color:var(--color-text);letter-spacing:.04em}
+.btn.primary{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-on-primary);box-shadow:var(--hud-glow)}
+.btn.primary rt{color:var(--color-on-primary)}
+/* 押せないとき: 文字は薄くしない（AA を保つ）。破線の枠と暗い面で表す */
+.btn:disabled,.btn.primary:disabled{opacity:1;background:var(--hud-panel-strong);border:1.5px dashed var(--color-border);color:var(--color-text-sub);box-shadow:none}
+.btn.primary:disabled rt{color:var(--color-ruby)}
+button:active{border-color:var(--color-text)}
+.choice,.stage-row{background:var(--hud-panel);border-color:var(--color-border);border-radius:2px;color:var(--color-text)}
+.stage-row{border:1px solid var(--color-border)}
+.choice.selected,.feeling.selected,.course-tabs .selected{background:var(--hud-sel);border-color:var(--color-primary);box-shadow:var(--hud-glow)}
+.choice.correct{background:var(--hud-ok);border-color:var(--color-correct)}
+.choice.chosen{border-color:var(--color-primary)}
+.chip{background:var(--color-card-bg);border-color:var(--color-primary);color:var(--color-text)}
+.chip.selected{background:var(--hud-sel);box-shadow:var(--hud-glow)}
+.clue{background:var(--color-card-bg);box-shadow:inset 0 0 0 1px var(--color-line)}
+.clue.marked{border:3px solid var(--color-primary)}
+.clue.violation{border-color:var(--color-accent)}
+.course-grid .choice{--bc:var(--accent);--bl:10px;background:var(--br),var(--hud-panel)}
+.course-grid .choice.selected{background:var(--br),var(--hud-sel);border-color:var(--accent)}
+.course-icon g{stroke:var(--accent)}
+
+/* ---------- 入力 ---------- */
+input[type=text],input[type=password],input[type=number]{background:#041A22;border:1px solid var(--color-border);border-radius:2px;color:var(--color-text)}
+html[data-calm="on"] input[type=text],html[data-calm="on"] input[type=password],html[data-calm="on"] input[type=number]{background:var(--color-bg)}
+::placeholder{color:#9FCCC5;opacity:1}
+input[type=checkbox]{accent-color:var(--color-primary)}
+
+/* ---------- 上のバー・下のナビ・決定ドック ---------- */
+.q-header{align-items:flex-start}
+/* 下のナビは不透明（明るい絵が下から透けて「重なって」見えないよう、暗い地を敷いてから HUD の面を重ねる） */
+.bottombar{background:linear-gradient(var(--hud-panel-strong),var(--hud-panel-strong)),#03111A;border-top:1px solid rgba(73,242,211,.35)}
+.bottombar::before{content:"";position:absolute;left:50%;top:-1px;width:56px;height:2px;margin-left:-28px;background:var(--accent)}
+.decide-dock{background:var(--color-bg);border-top-color:rgba(73,242,211,.35)}
+/* 決定ドックは画面の左右の余白（.screen の 16px）まで広げる。絵のパネル（.desk::before の角かっこ inset:-4px・外光）が
+   ドックの左右からはみ出して「これにする」に絵が重なって見えないように。動きは付けない */
+.decide-dock{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}
+/* 進み具合: コース色。光は低刺激で消える */
+.meter{background:rgba(159,204,197,.18);border-radius:0}
+.meter>div{background:var(--accent);box-shadow:var(--hud-glow-s)}
+
+/* ---------- 問題の絵: 明るい「ホロ紙」パネル ---------- */
+/* 絵（--art-* の明るい配色）は暗い面に直接置かない。明るい面＋細いティールの枠＋角かっこ＋ほのかな外光 */
+.desk,.machine{
+  --color-bg:var(--paper-bg);--color-surface:var(--paper-surface);--color-text:var(--paper-text);--color-text-sub:var(--paper-text-sub);
+  --color-primary:var(--paper-primary);--color-on-primary:var(--paper-on-primary);--color-accent:var(--paper-accent);--color-correct:var(--paper-correct);
+  --color-hint-bg:var(--paper-hint-bg);--color-card-bg:var(--paper-card-bg);--color-ruby:var(--paper-ruby);--color-focus:var(--paper-focus);
+  --color-line:var(--paper-line);--color-border:var(--paper-border);color:var(--color-text)}
+.desk{position:relative;border:1px solid rgba(73,242,211,.75);border-radius:3px;box-shadow:0 0 0 1px rgba(3,17,26,.9),var(--hud-glow)}
+.desk::before{content:"";position:absolute;inset:-4px;pointer-events:none;--bc:#49F2D3;--bl:12px;background:var(--br)}
+html[data-calm="on"] .desk::before,html[data-calm="on"] .story-frame::after{--bc:#A8EADD}
+html[data-calm="on"] .machine{--bc:#3F6177}
+.machine{--bc:#127A70;--bl:14px;background:var(--br),var(--paper-surface);border:1px solid rgba(73,242,211,.75);border-radius:3px;box-shadow:0 0 0 1px rgba(3,17,26,.9),var(--hud-glow)}
+/* 選んだ・正解のマス（ホロ紙の上なので明るい面の色。✓や「えらんだ」の文字も付く） */
+.desk-cell.correct{background:#E3F1E8}
+/* 絵の写真・バナー */
+.hero,.story-mini img,.story-frame{border:1px solid rgba(73,242,211,.6);box-shadow:var(--hud-glow)}
+.hero{border-radius:3px}
+.story-mini img{border-radius:3px}
+.story-frame{position:relative;border-radius:3px}
+.story-frame .story-image{display:block;border-radius:0}
+.story-frame::after{content:"";position:absolute;inset:0;pointer-events:none;--bc:#49F2D3;--bl:14px;background:var(--br)}
+/* 図形（問1）は暗い面向けに色を合わせる: シアンのブロック、すき間は面の色 */
+.shape-cell{fill:var(--color-primary);stroke:var(--color-surface)}
+
+/* ---------- キャラクター: 黒いスーツが沈まないよう、下地の光の円＋薄いリム光 ---------- */
+.greeting img,.rest-image{background:radial-gradient(closest-side at 50% 58%,rgba(73,242,211,.26),rgba(73,242,211,.08) 70%,transparent);filter:var(--hud-rim)}
+.q-header img{border:1px solid rgba(73,242,211,.6);border-radius:2px;background:linear-gradient(180deg,rgba(73,242,211,.32),rgba(73,242,211,.12));box-shadow:var(--hud-glow-s)}
+html[data-calm="on"] .greeting img,html[data-calm="on"] .rest-image{background:radial-gradient(closest-side at 50% 58%,#1C3D43,#0E2C34 70%,transparent)}
+
+/* ---------- そのほか ---------- */
+.demo-tag{color:var(--color-text-sub)}
+html[data-calm="on"] .bottombar,html[data-calm="on"] .decide-dock{border-top-color:var(--color-line)}

@@ -110,3 +110,88 @@ html[data-calm="on"] {
   :root { --motion-duration: 0ms; }
 }
 
+
+/* ============================================================
+   HUD（ダーク）版: ゲーム中の画面。タイトル（title.css の --t-*）と同じ色。
+   上の明るい色は「ホロ紙」（絵を載せる明るいパネル）用に --paper-* として残す。
+   html で退避 → body でダークに置きかえ → .desk / .machine など絵の面で --paper-* に戻す。
+   コントラストは tests/contrast.test.js で確認（本文 7:1 以上、ふりがな・ボタン文字 AA 以上）
+   ============================================================ */
+html {
+  --paper-bg: var(--color-bg);
+  --paper-surface: var(--color-surface);
+  --paper-text: var(--color-text);
+  --paper-text-sub: var(--color-text-sub);
+  --paper-primary: var(--color-primary);
+  --paper-on-primary: var(--color-on-primary);
+  --paper-accent: var(--color-accent);
+  --paper-correct: var(--color-correct);
+  --paper-hint-bg: var(--color-hint-bg);
+  --paper-card-bg: var(--color-card-bg);
+  --paper-ruby: var(--color-ruby);
+  --paper-focus: var(--color-focus);
+  --paper-line: var(--color-line);
+  --paper-border: var(--color-border);
+}
+body {
+  --color-bg: #03111A;
+  --color-surface: #06202A;
+  --color-text: #E6FFFA;
+  --color-text-sub: #B4DCD5;
+  --color-primary: #49F2D3;
+  --color-on-primary: #03111A;
+  --color-accent: #FFB547;
+  --color-correct: #9EF07F;
+  --color-hint-bg: #1E2E2B;
+  --color-card-bg: #0A2C36;
+  --color-ruby: #BFE9E2;
+  --color-focus: #FFB547;
+  --color-line: #1F4F4D;
+  --color-border: #348A81;
+  /* HUD の面・光。低刺激では下で不透明・光なしにする */
+  --hud-panel: rgba(6, 32, 42, .9);
+  --hud-panel-strong: rgba(3, 17, 26, .94);
+  --hud-sel: #0E3A40;          /* 選んだ（シアンを薄く敷いた面） */
+  --hud-ok: #1B3A26;           /* 正解の面（緑を薄く敷いた面） */
+  --hud-glow: 0 0 14px rgba(73, 242, 211, .28);
+  --hud-glow-s: 0 0 6px rgba(73, 242, 211, .45);
+  --hud-rim: drop-shadow(0 0 1px rgba(191, 255, 245, .9)) drop-shadow(0 0 10px rgba(73, 242, 211, .35));
+  /* コースの色（枠・見出しの角かっこ・進み具合バー）。既定は もり＝FOREST のシアン */
+  --accent: #49F2D3;
+}
+/* コース: はらっぱ=FIELD（ミント）、もり=FOREST（シアン）、やま=MOUNTAIN（金）、おとな=SUMMIT（アンバー） */
+html[data-course="elem_low"] body, #app [data-value="elem_low"] { --accent: #7AF2C9; }
+html[data-course="elem_mid"] body, #app [data-value="elem_mid"] { --accent: #49F2D3; }
+html[data-course="elem_up"] body,  #app [data-value="elem_up"]  { --accent: #FFD36B; }
+html[data-course="adult"] body,    #app [data-value="adult"]    { --accent: #FFB547; }
+
+/* 低刺激のダーク: 面は不透明（下の背景に左右されない）・光なし・色は彩度を落とした明るめ。
+   地の暗さは通常と同じで、文字・ふりがな・ボタン文字・枠のコントラストは どれも通常以上（tests/contrast.test.js） */
+html[data-calm="on"] body {
+  --color-bg: #03111A;
+  --color-surface: #06202A;
+  --color-text: #FFFFFF;
+  --color-text-sub: #CBDDDA;
+  --color-primary: #A8EADD;
+  --color-on-primary: #03111A;
+  --color-accent: #E6C08E;
+  --color-correct: #BDEBA6;
+  --color-hint-bg: #1E2E2B;
+  --color-card-bg: #0A2C36;
+  --color-ruby: #D9E8E5;
+  --color-focus: #E6C08E;
+  --color-line: #2E4A4C;
+  --color-border: #5E8C86;
+  --hud-panel: #06202A;
+  --hud-panel-strong: #03111A;
+  --hud-sel: #0E3A40;
+  --hud-ok: #1B3A26;
+  --hud-glow: 0 0 0 transparent;     /* none だと box-shadow の複数指定に混ぜられないので透明の影 */
+  --hud-glow-s: 0 0 0 transparent;
+  --hud-rim: drop-shadow(0 0 1px rgba(217, 232, 229, .9));
+  --accent: #A8EADD;
+}
+html[data-calm="on"][data-course="elem_low"] body, html[data-calm="on"] #app [data-value="elem_low"] { --accent: #B3E6D3; }
+html[data-calm="on"][data-course="elem_mid"] body, html[data-calm="on"] #app [data-value="elem_mid"] { --accent: #A8EADD; }
+html[data-calm="on"][data-course="elem_up"] body,  html[data-calm="on"] #app [data-value="elem_up"]  { --accent: #E3D3A0; }
+html[data-calm="on"][data-course="adult"] body,    html[data-calm="on"] #app [data-value="adult"]    { --accent: #E6C08E; }
