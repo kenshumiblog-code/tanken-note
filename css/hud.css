@@ -125,6 +125,9 @@ html[data-calm="on"] .machine{--bc:#3F6177}
 .greeting img,.rest-image{background:radial-gradient(closest-side at 50% 58%,rgba(73,242,211,.26),rgba(73,242,211,.08) 70%,transparent);filter:var(--hud-rim)}
 .q-header img{border:1px solid rgba(73,242,211,.6);border-radius:2px;background:linear-gradient(180deg,rgba(73,242,211,.32),rgba(73,242,211,.12));box-shadow:var(--hud-glow-s)}
 html[data-calm="on"] .greeting img,html[data-calm="on"] .rest-image{background:radial-gradient(closest-side at 50% 58%,#1C3D43,#0E2C34 70%,transparent)}
+/* ポン（サイバー・ファルコン）の顔: 黒い羽毛が暗い背景に沈まないよう、丸い淡い光の台座＋細い縁＋リム光（動きなし） */
+.pon-badge{border-radius:50%;border:1px solid rgba(73,242,211,.55);background:radial-gradient(closest-side at 50% 45%,rgba(73,242,211,.30),rgba(73,242,211,.10) 72%,rgba(3,17,26,.6));filter:var(--hud-rim)}
+html[data-calm="on"] .pon-badge{border-color:var(--color-line);background:radial-gradient(closest-side at 50% 45%,#1C3D43,#0E2C34)}
 
 /* ---------- そのほか ---------- */
 .demo-tag{color:var(--color-text-sub)}

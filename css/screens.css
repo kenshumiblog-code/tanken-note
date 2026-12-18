@@ -24,6 +24,8 @@
 /* 上のバー: ボタン文言は折り返さない。ブランド文は省略せず、必要なら2行にする（ボタンとは gap で離す） */
 .topbar>.btn{flex:none;white-space:nowrap}
 .topbar>.brand{min-width:0}
+/* 上のバーのポンの顔（正方形 168×168 を 56px で表示）。縮ませず、文字とは gap で離す */
+.topbar>.pon-badge{flex:none;width:56px;height:56px}
 /* 下のナビ: ボタンは同じ幅で並べ、小さいボタンの文言は折り返さない */
 .bottombar .btn{flex:1 1 0;min-width:0}
 .bottombar .btn.small{white-space:nowrap}
