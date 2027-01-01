@@ -99,7 +99,7 @@ input[type=checkbox]{accent-color:var(--color-primary)}
 
 /* ---------- 問題の絵: 明るい「ホロ紙」パネル ---------- */
 /* 絵（--art-* の明るい配色）は暗い面に直接置かない。明るい面＋細いティールの枠＋角かっこ＋ほのかな外光 */
-.desk,.machine{
+.desk,.machine,.machine-mini{
   --color-bg:var(--paper-bg);--color-surface:var(--paper-surface);--color-text:var(--paper-text);--color-text-sub:var(--paper-text-sub);
   --color-primary:var(--paper-primary);--color-on-primary:var(--paper-on-primary);--color-accent:var(--paper-accent);--color-correct:var(--paper-correct);
   --color-hint-bg:var(--paper-hint-bg);--color-card-bg:var(--paper-card-bg);--color-ruby:var(--paper-ruby);--color-focus:var(--paper-focus);

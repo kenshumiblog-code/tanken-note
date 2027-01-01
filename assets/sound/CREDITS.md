@@ -7,4 +7,6 @@
 - https://vis.versilstudios.com/vsco-community.html
 - https://github.com/sgossner/VSCO-2-CE
 
+タイトル画面の曲にうすく入っている電子音は、プログラムで作った音です（録音素材は使っていません）。
+
 曲と効果音は、このアプリのために作ったものです。リバーブの響き（インパルス応答）は自作です。

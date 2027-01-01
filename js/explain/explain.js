@@ -340,7 +340,7 @@
     }
     return hints;
   };
-  api.outside = function (problem, band) { return band === 'kids' ? 'おうちの ひとと ためしてみよう。' : root.Chiiku.explainTemplates.outside[problem.type]; };
+  api.outside = function (problem, band) { return band === 'kids' ? 'ほかの ものでも ためしてみよう。' : root.Chiiku.explainTemplates.outside[problem.type]; };
   var catalogue = root.Chiiku.explainTemplates;
   if (catalogue) {
     Object.keys(catalogue.text).forEach(function (type) {

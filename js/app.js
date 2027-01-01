@@ -15,7 +15,7 @@
  // 古いルートの置き換え（履歴を増やさない。history が無いテスト環境では hash を書いてすぐ描く）
  function redirect(hash){if(root.history&&typeof root.history.replaceState==='function'){root.history.replaceState(root.history.state,'',hash);render();}else{location.hash=hash;render();}}
  function shell(body,bar){return '<section class="screen">'+body+'</section>'+(bar?'<nav class="bottombar">'+bar+'</nav>':'')+(demo?'<span class="demo-tag">デモ</span>':'');}
- function top(){return '<div class="topbar"><span class="brand">親子で考えるあそび（仮）</span>'+btn('設定','view','small')+'</div>';}
+ function top(){return '<div class="topbar"><span class="brand">たんけんノート</span>'+btn('設定','view','small')+'</div>';}
  function goRest(){state.returnTo=location.hash||'#/home';route('#/rest');}
  function save(){if(!state.session||!state.progress)return Promise.resolve();return adapter.saveProgress(state.session.profileId,state.progress).then(function(){var old=document.getElementById('storage-warning');if(old)old.remove();}).catch(function(error){if(!document.getElementById('storage-warning')){var warning=document.createElement('div');warning.id='storage-warning';warning.className='storage-warning';warning.setAttribute('role','alert');warning.textContent=C.kanji.plain('保存できませんでした。空き容量やブラウザの保存設定を確認してください。',C.kanji.ctxFor(state,location.hash));document.body.appendChild(warning);}throw error;});}
  function settings(){if(!state.progress)return;var s=state.progress.settings;['calm','text','age'].forEach(function(k){document.documentElement.dataset[k]=s[k];});document.documentElement.dataset.ruby=(s.course!=='adult'||s.ruby==='on')?'on':'off';if(C.sound)C.sound.setPrefs({sfx:s.sfx,bgm:s.bgm,calm:s.calm});}
@@ -85,7 +85,7 @@
    if(version!==renderVersion||hash!==(location.hash||'#/title'))return;
    if(!TITLE.test(hash)){state.titleView=null;state.titleConfirm=false;}
    var entered=hash!==lastRenderedHash;if(entered)C.motion.onEnter(hash,state);if(entered&&C.sound)C.sound.onEnter(hash,state);if(app.dataset)app.dataset.enter=entered&&C.motion.mode()==='on'?'on':'off';
-   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('親子で考えるあそび（仮）',ctx);document.documentElement.dataset.screen=TITLE.test(hash)?'title':'';document.documentElement.dataset.bg=bgFor(hash);document.documentElement.dataset.course=state.progress?state.progress.settings.course:'';app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);if(C.title){if(TITLE.test(hash))C.title.mount(app,state);else C.title.stop();}
+   var ctx=C.kanji.ctxFor(state,hash);document.documentElement.dataset.ruby=ctx.ruby?'on':'off';document.title=C.kanji.plain('たんけんノート',ctx);document.documentElement.dataset.screen=TITLE.test(hash)?'title':'';document.documentElement.dataset.bg=bgFor(hash);document.documentElement.dataset.course=state.progress?state.progress.settings.course:'';app.innerHTML=C.kanji.page(html,ctx);if(version===renderVersion)C.motion.flush(app,state);if(C.title){if(TITLE.test(hash))C.title.mount(app,state);else C.title.stop();}
    if(hash==='#/parent'&&state.parentOpen){var people=await adapter.listProfiles(),list=document.getElementById('remembered-list');if(list)list.innerHTML=C.kanji.page(people.filter(function(p){return p.remembered;}).map(function(p){return '<div class="row">'+C.kanji.user(p.name)+btn('覚えるのをやめる','forget','small','data-value="'+esc(p.id)+'"')+'</div>';}).join(''),ctx);}
    if(demo&&query.get('anchor')){var go=function(){var anchor=document.getElementById(query.get('anchor'));if(!anchor)return;if(anchor.scrollIntoView)anchor.scrollIntoView({block:'start',behavior:'auto'});else{var offset=parseFloat(getComputedStyle(anchor).scrollMarginTop)||0;window.scrollTo(0,Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-offset));}};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(go);});}
    else if(hash !== lastRenderedHash)window.scrollTo(0,0);
@@ -145,6 +145,8 @@
    case 'export':{var json=await adapter.exportData(state.session.profileId),blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='chiiku-kiroku.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);break;}
    case 'hint':sound('hint');C.motion.request(state,'hint');cur.hintsShown=Math.min(3,cur.hintsShown+1);render();break;
    case 'pick':sound('tap');cur.response=cur.response===Number(value)?null:Number(value);render();break;
+   case 'words-step':sound('tap');cur.wordStep=Number(value);cur.word=null;C.motion.request(state,cur.wordStep>=C.explainWords.count(p)&&{1:'q1-overlay',13:'q13-replay'}[p.no]||'words-step');render();break;
+   case 'word':sound('tap');cur.word=cur.word===value?null:value;if(cur.word)C.motion.request(state,'words-word');render();break;
    case 'motion-replay':C.motion.request(state,value);render();break;
    case 'preview-left':case 'preview-right':{var dir=action==='preview-right'?1:-1;sound(dir>0?'rotate_r':'rotate_l');cur.previewTurns=(cur.previewTurns+dir+4)%4;cur.previewCount++;C.motion.request(state,'q1-turn',{sel:'.shape-sample svg',dir:dir});render();break;}
    case 'rotate-left':sound('rotate_l');C.motion.request(state,'q1-turn',{sel:'[data-rotate-stage] svg',dir:-1});cur.turns=((cur.turns||0)+3)%4;render();break;
@@ -201,6 +203,7 @@
     if(screen==='result'||screen==='story-result'){cur.result=demoState||'correct';if(pick===null)cur.response=cur.result==='correct'?cur.problem.answer:(cur.problem.distractors[0]||{}).value;}
     if(demoState==='retry'){cur.tries=1;cur.notice='もう一度、条件を見てみよう。';}
     if(query.has('preview'))cur.previewTurns=Math.max(0,Math.min(3,Number(query.get('preview'))||0));if(query.has('step'))cur.step=Math.max(0,Math.min(cur.problem.params.trace?cur.problem.params.trace.length-1:0,Number(query.get('step'))||0));
+    if(query.has('words'))cur.wordStep=Number(query.get('words'))||0;if(query.has('word'))cur.word=query.get('word');
     if(demoState==='hint1')cur.hintsShown=1;if(demoState==='hint3')cur.hintsShown=3;
     if(demoState==='predicted'||demoState==='running'||demoState==='running-end'){cur.predicted=true;cur.animating=demoState==='running';if(demoState==='running-end')cur.step=cur.problem.params.trace.length-1;}
     if(screen==='story-ask'&&query.get('ask')==='2'&&pick!==null)state.feeling=cur.problem.params.feelings[Number(pick)];
